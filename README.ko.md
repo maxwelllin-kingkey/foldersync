@@ -1,0 +1,40 @@
+# FolderSync
+
+[English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어**
+
+서버를 거치지 않는 무료 Windows 파일 동기화·공유 도구입니다. 폴더를 고르고 각 컴퓨터에서 같은 방 코드를 입력하면 폴더 내용이 같게 유지됩니다. 파일은 암호화된 연결로 컴퓨터끼리 직접 전송되며 서버에 저장되지 않습니다. 어떤 파일이든 브라우저에서 열리는 공유 링크로 만들 수 있습니다.
+
+[다운로드 및 제품 페이지](https://streaming-cdn.ewin888.com/products/foldersync) ·
+[웹 버전](https://streaming-cdn.ewin888.com/foldersync)
+
+## 기능
+
+- 여러 폴더의 양방향 동기화. 두 컴퓨터에서 같은 파일을 바꾸면 두 버전을 모두 남기고, 삭제된 파일은 먼저 이 컴퓨터의 휴지통으로 옮깁니다.
+- 파일 탐색기에 동기화 상태를 바로 표시(Windows 클라우드 파일 API).
+- 공유 링크: 몇 개의 파일을 하나의 링크로 묶고, 읽기 전용 또는 새 버전 업로드 허용을 선택하며 만료 기간도 정할 수 있습니다.
+- 선택 사항: 내 S3 호환 스토리지. 파일을 그대로 백업하고, 직접 연결이 안 될 때 전송에도 사용합니다.
+- 백그라운드 작업이 부팅 후 로그인 전부터 동기화를 시작하고, 새 버전이 나오면 자동으로 업데이트합니다.
+
+## 작동 방식
+
+- 앱이 서비스와 주고받는 것은 기기들이 서로를 찾는 데 필요한 정보(방 코드, 기기 이름, WebRTC 연결 정보)뿐입니다. 파일 내용은 WebRTC(DTLS 암호화)로 기기 사이에서 직접 전송됩니다. 직접 연결이 안 되면 암호화된 패킷이 릴레이를 거치지만, 릴레이는 내용을 읽을 수 없습니다. 자세한 내용은 [PRIVACY.ko.md](PRIVACY.ko.md)를 참고하세요.
+- 프로토콜: [docs/PEER_CHANNEL_PROTOCOL.md](docs/PEER_CHANNEL_PROTOCOL.md)(영어), 설계: [docs/FOLDER_SYNC.md](docs/FOLDER_SYNC.md)(영어).
+- 앱 화면은 현재 번체 중국어로만 제공됩니다.
+
+## 빌드
+
+Windows와 Go 1.26이 필요합니다:
+
+```powershell
+./scripts/build.ps1
+```
+
+`dist/FolderSync.exe`(다른 소프트웨어가 필요 없는 단일 실행 파일)가 만들어집니다. 테스트: `go test ./...`.
+
+## 설치와 제거
+
+`FolderSync.exe`를 실행하면 `%LOCALAPPDATA%\Programs\FolderSync`에 설치되고, 시작 메뉴에 바로 가기를 만들며, 시작 작업을 만들지 묻습니다(관리자 확인이 한 번 필요합니다). "설정 → 앱"에서 제거하거나 `FolderSync.exe --uninstall`을 실행하세요. 동기화한 폴더와 파일은 그대로 남습니다.
+
+## 라이선스
+
+[MIT](LICENSE)

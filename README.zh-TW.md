@@ -1,0 +1,39 @@
+# FolderSync
+
+[English](README.md) · **繁體中文** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+免費、不經伺服器的 Windows 檔案同步與分享。選好資料夾，在每台電腦輸入同一個房間代碼，資料夾就會保持一致；檔案以加密連線從一台電腦直接傳到另一台，不會存放在任何伺服器上。任何檔案都能做成分享連結，用瀏覽器開啟。
+
+[下載與說明（官網）](https://streaming-cdn.ewin888.com/products/foldersync) ·
+[網頁版](https://streaming-cdn.ewin888.com/foldersync)
+
+## 功能
+
+- 雙向同步多個資料夾，衝突時兩個版本都保留，刪除的檔案先移到這台電腦的資源回收筒。
+- 檔案總管裡直接顯示同步狀態（Windows 雲端檔案 API）。
+- 分享連結：幾個檔案做成一個連結，唯讀或可上傳新版本，可設到期。
+- 選填：使用者自己的 S3 相容儲存空間，檔案照原樣備份；無法直接連線時改從這裡傳。
+- 背景程式在開機後、登入前就開始同步；有新版本時自動更新。
+
+## 運作方式
+
+- 程式只向服務交換「讓裝置找到彼此」的連線資訊（房間代碼、裝置名稱、WebRTC 連線描述）；檔案內容在裝置之間以 WebRTC（DTLS 加密）直接傳送。兩台裝置無法直接連線時，加密的封包經由中繼轉送，中繼無法解讀內容。詳見 [PRIVACY.zh-TW.md](PRIVACY.zh-TW.md)。
+- 協定規格：[docs/PEER_CHANNEL_PROTOCOL.zh-TW.md](docs/PEER_CHANNEL_PROTOCOL.zh-TW.md)；設計：[docs/FOLDER_SYNC.zh-TW.md](docs/FOLDER_SYNC.zh-TW.md)。
+
+## 建置
+
+需要 Go 1.26 與 Windows：
+
+```powershell
+./scripts/build.ps1
+```
+
+產出 `dist/FolderSync.exe`（單一執行檔，不需要其他軟體）。測試：`go test ./...`。
+
+## 安裝與移除
+
+執行 `FolderSync.exe` 會安裝到 `%LOCALAPPDATA%\Programs\FolderSync`，在開始功能表建立捷徑，並詢問是否建立開機工作（需要系統管理員確認一次）。從「設定 → 應用程式」移除，或執行 `FolderSync.exe --uninstall`；同步過的資料夾和檔案都會留在原處。
+
+## 授權
+
+[MIT](LICENSE)
