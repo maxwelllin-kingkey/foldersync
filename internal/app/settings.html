@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FolderSync 設定</title>
+<style>
+  :root { --bg: #f4f6f6; --card: #fff; --ink: #172026; --muted: #5d6b72; --line: #dde4e6; --brand: #0f766e; --brand-ink: #fff; --warn: #b45309; --bad: #b42318; --chip: #e7f3f1; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #11181b; --card: #182226; --ink: #e5ecee; --muted: #9aaab0; --line: #2a383d; --brand: #2dd4bf; --brand-ink: #06201d; --warn: #f59e0b; --bad: #f97066; --chip: #1d3532; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 48px; display: grid; gap: 16px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header .device { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; }
+  .card h2 { margin: 0; font-size: 16px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button, input { font: inherit; height: 38px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 14px; }
+  input { min-width: 0; flex: 1; }
+  button { cursor: pointer; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  button.link { border: 0; background: none; color: var(--brand); padding: 0 6px; height: auto; }
+  button.danger { color: var(--bad); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .code { font: 600 28px/1.2 "Cascadia Mono", Consolas, monospace; letter-spacing: 0.12em; }
+  .list { display: grid; gap: 8px; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .item .name { font-weight: 600; overflow-wrap: anywhere; }
+  .item .path { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; grid-column: 1; }
+  .item .actions { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; }
+  .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--brand); margin-right: 6px; }
+  .chip.warn { color: var(--warn); }
+  .error { color: var(--bad); font-weight: 600; }
+  .empty { color: var(--muted); font-size: 14px; }
+  select { font: inherit; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 8px; }
+  .share { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .share .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .share .top .name { font-weight: 600; overflow-wrap: anywhere; flex: 1; min-width: 160px; }
+  .share .link-row { display: flex; gap: 8px; align-items: center; }
+  .share .link-row input { height: 32px; font-size: 13px; }
+  .share .link-row button { height: 32px; }
+  .share .files { display: grid; gap: 2px; font-size: 13px; }
+  .share .files div { display: flex; gap: 6px; align-items: center; overflow-wrap: anywhere; }
+  .share.expired { opacity: 0.6; }
+  .form { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; align-items: center; }
+  .form label { font-size: 13px; color: var(--muted); }
+  .form input { height: 34px; }
+  .notice { color: var(--warn); font-size: 13px; font-weight: 600; }
+  @media (max-width: 560px) { .form { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="product">FolderSync</h1>
+    <div class="device">這台電腦：<input id="device-name" aria-label="這台電腦的名稱" style="height:30px;width:160px"><button id="rename" style="height:30px">更名</button></div>
+  </header>
+  <p id="error" class="error" hidden></p>
+
+  <section class="card" id="room-card">
+    <h2>房間</h2>
+    <div id="no-room">
+      <p class="muted">同一個房間代碼的電腦會互相同步。第一台電腦建立房間，其他電腦輸入同一個代碼加入。</p>
+      <div class="row"><button class="primary" id="create">建立新房間</button></div>
+      <div class="row"><input id="room-input" placeholder="輸入房間代碼" autocomplete="off" spellcheck="false"><button id="join">加入</button></div>
+    </div>
+    <div id="in-room" hidden>
+      <div class="row"><span class="code" id="room-code"></span><button id="copy">複製代碼</button></div>
+      <p class="muted">在其他電腦打開 FolderSync，輸入這個代碼就會加入。檔案只在你的電腦之間直接傳送，不經過也不存放在伺服器上。</p>
+      <p class="muted">手機、Mac 或其他裝置用瀏覽器開啟 <a id="web-link" target="_blank" rel="noopener"></a> 即可下載或上傳檔案。</p>
+      <div class="row"><button class="danger" id="leave">離開房間</button></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>同步中的資料夾</h2>
+    <div class="list" id="folders"></div>
+    <div class="row"><button class="primary" id="add-folder">新增分享資料夾</button></div>
+    <p class="muted" id="accept-root"></p>
+  </section>
+
+  <section class="card">
+    <h2>分享連結</h2>
+    <p class="muted">把同步資料夾裡的幾個檔案做成一個連結給別人：對方用瀏覽器打開就能下載，不需要安裝任何東西。可以設成唯讀，或讓對方上傳新版本來共同修改。檔案從這台電腦直接傳給對方，這台電腦要開著。</p>
+    <div class="list" id="shares"></div>
+    <div class="row"><button class="primary" id="add-share">建立分享連結</button></div>
+  </section>
+
+  <section class="card">
+    <h2>雲端儲存空間（選填）</h2>
+    <p class="muted">填入你自己的 S3 相容儲存空間（Amazon S3 或其他支援 S3 API 的服務），檔案會照原樣備份到裡面。無法直接連線的電腦、網頁和分享連結會改從這裡下載，不經過中繼；所有電腦都關機時，分享連結也能從這裡下載。費用由你的儲存空間帳號支付。金鑰只存在這台電腦（以 Windows 帳號加密），不會送到網頁或我們的伺服器。</p>
+    <div id="storage-on" hidden>
+      <p><span class="chip">使用中</span><span id="storage-summary"></span></p>
+      <p class="muted" id="storage-status"></p>
+      <div class="row"><button id="storage-edit">修改</button><button class="danger" id="storage-remove">停用</button></div>
+    </div>
+    <div id="storage-form" class="form" hidden>
+      <label for="st-endpoint">服務端點</label><input id="st-endpoint" placeholder="https://s3.ap-northeast-1.amazonaws.com" autocomplete="off" spellcheck="false">
+      <label for="st-region">區域（選填）</label><input id="st-region" placeholder="自動判斷" autocomplete="off" spellcheck="false">
+      <label for="st-bucket">Bucket</label><input id="st-bucket" autocomplete="off" spellcheck="false">
+      <label for="st-prefix">資料夾（選填）</label><input id="st-prefix" placeholder="例如 foldersync" autocomplete="off" spellcheck="false">
+      <label for="st-access">Access Key ID</label><input id="st-access" autocomplete="off" spellcheck="false">
+      <label for="st-secret">Secret Access Key</label><input id="st-secret" type="password" autocomplete="new-password" placeholder="">
+      <span></span><label style="color:var(--ink);font-size:14px"><input id="st-share" type="checkbox" checked style="height:auto;flex:none"> 讓同一個房間的其他電腦也使用這個儲存空間（不會給網頁）</label>
+      <span></span><div class="row"><button class="primary" id="storage-save">測試並儲存</button><button id="storage-cancel" hidden>取消</button></div>
+    </div>
+    <p class="notice" id="storage-notice" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>連線中的電腦</h2>
+    <div class="list" id="devices"></div>
+    <p class="muted" id="relay"></p>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const base = location.pathname;
+  const $ = (id) => document.getElementById(id);
+  let editingName = false;
+  let lastShares = "";
+
+  function size(bytes) {
+    if (bytes >= 1 << 30) return (bytes / (1 << 30)).toFixed(1) + " GB";
+    if (bytes >= 1 << 20) return (bytes / (1 << 20)).toFixed(1) + " MB";
+    return Math.round(bytes / 1024) + " KB";
+  }
+
+  function option(value, text, selected) { const node = el("option", null, text); node.value = value; node.selected = selected; return node; }
+
+  function renderShares(shares, folders) {
+    const list = $("shares");
+    list.replaceChildren();
+    if (!shares.length) list.append(el("p", "empty", folders.length ? "還沒有分享連結。" : "先新增一個同步資料夾，才能分享其中的檔案。"));
+    const names = {};
+    for (const folder of folders) names[folder.id] = folder.name;
+    for (const share of shares) {
+      const box = el("div", "share" + (share.expired ? " expired" : ""));
+      const top = el("div", "top");
+      top.append(el("span", "name", share.name));
+      if (share.expired) top.append(el("span", "chip warn", "已到期"));
+      else if (share.visitors) top.append(el("span", "chip", share.visitors + " 人正在看"));
+      const access = el("select");
+      access.setAttribute("aria-label", "權限");
+      access.append(option("read", "唯讀：只能下載", share.access !== "edit"), option("edit", "可修改：能上傳新版本", share.access === "edit"));
+      access.onchange = () => act("api/shares/update", { id: share.id, access: access.value, days: -1 });
+      const expiry = el("select");
+      expiry.setAttribute("aria-label", "到期");
+      const left = share.expires ? Math.max(0, Math.ceil((share.expires - Date.now()) / 86400000)) : 0;
+      expiry.append(option("-1", share.expires ? (share.expired ? "已到期" : "剩 " + left + " 天到期") : "永不到期", true), option("1", "1 天後到期", false), option("7", "7 天後到期", false), option("30", "30 天後到期", false));
+      if (share.expires) expiry.append(option("0", "改成永不到期", false));
+      expiry.onchange = () => act("api/shares/update", { id: share.id, days: Number(expiry.value) });
+      top.append(access, expiry);
+      const linkRow = el("div", "link-row");
+      const link = el("input"); link.readOnly = true; link.value = share.link; link.setAttribute("aria-label", "分享連結");
+      link.onfocus = () => link.select();
+      const copy = el("button", null, "複製連結");
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(share.link); copy.textContent = "已複製"; setTimeout(() => { copy.textContent = "複製連結"; }, 1500); } catch { link.focus(); link.select(); } };
+      linkRow.append(link, copy);
+      const files = el("div", "files");
+      const missing = new Set(share.missing || []);
+      for (const file of share.files) {
+        const row = el("div");
+        row.append(el("span", null, (names[file.folderId] ? names[file.folderId] + " / " : "") + file.path));
+        if (missing.has(file.path)) row.append(el("span", "chip warn", "找不到檔案"));
+        if (share.files.length > 1) { const drop = el("button", "link danger", "移除"); drop.onclick = () => act("api/shares/remove-file", { id: share.id, folderId: file.folderId, path: file.path }); row.append(drop); }
+        files.append(row);
+      }
+      const actions = el("div", "row");
+      const add = el("button", "link", "加入檔案"); add.onclick = () => act("api/shares/add", { id: share.id });
+      const rename = el("button", "link", "更名"); rename.onclick = () => { const name = prompt("分享連結的名稱", share.name); if (name) act("api/shares/update", { id: share.id, name, days: -1 }); };
+      const stop = el("button", "link danger", "停止分享");
+      stop.onclick = () => { if (stop.dataset.armed) act("api/shares/remove", { id: share.id }); else { stop.dataset.armed = "1"; stop.textContent = "再按一次確認（連結會失效）"; } };
+      actions.append(add, rename, stop);
+      box.append(top, linkRow, files, actions);
+      list.append(box);
+    }
+  }
+
+  async function call(path, body) {
+    const response = await fetch(base + path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "發生錯誤");
+    return data;
+  }
+  function showError(error) { $("error").hidden = !error; $("error").textContent = error ? error.message || String(error) : ""; }
+  async function act(path, body) {
+    try {
+      const data = await call(path, body);
+      render(data);
+      showError(null);
+      $("storage-notice").hidden = !data.warning;
+      $("storage-notice").textContent = data.warning || "";
+      return true;
+    } catch (error) { showError(error); return false; }
+  }
+  let editingStorage = false;
+
+  function el(tag, className, text) { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
+
+  function render(data) {
+    const state = data.state;
+    $("product").textContent = data.product;
+    document.title = data.product + " 設定";
+    if (!editingName) $("device-name").value = data.deviceName;
+    const inRoom = Boolean(state.room);
+    $("no-room").hidden = inRoom;
+    $("in-room").hidden = !inRoom;
+    $("room-code").textContent = state.room || "";
+    $("web-link").textContent = state.web || "";
+    $("web-link").href = state.web || "#";
+    $("accept-root").textContent = "其他電腦分享的資料夾會放在 " + data.acceptRoot;
+    if (state.error) showError(new Error(state.error));
+
+    const pending = {};
+    for (const folder of (state.sync && state.sync.folders) || []) pending[folder.id] = folder;
+    const folders = $("folders");
+    folders.replaceChildren();
+    if (!state.folders || !state.folders.length) folders.append(el("p", "empty", inRoom ? "還沒有資料夾。新增一個要分享的資料夾，或等其他電腦分享。" : "加入房間後就可以分享資料夾。"));
+    for (const folder of state.folders || []) {
+      const info = pending[folder.id] || {};
+      const item = el("div", "item");
+      const name = el("div", "name", folder.name);
+      const line = el("div", "path");
+      if (info.pending) line.append(el("span", "chip warn", "同步中 " + info.pending + " 個檔案"));
+      else if (info.incoming) line.append(el("span", "chip warn", "接收中 " + info.incoming + " 個檔案"));
+      else line.append(el("span", "chip", "已同步"));
+      if (info.files !== undefined) line.append(el("span", null, info.files + " 個檔案 · "));
+      line.append(el("span", null, folder.path));
+      const actions = el("div", "actions");
+      const open = el("button", "link", "開啟"); open.onclick = () => act("api/folders/open", { id: folder.id });
+      const remove = el("button", "link danger", "停止同步"); remove.onclick = () => act("api/folders/remove", { id: folder.id });
+      actions.append(open, remove);
+      item.append(name, actions, line);
+      folders.append(item);
+    }
+
+    const signature = JSON.stringify([state.shares || [], (state.folders || []).map((folder) => folder.id + folder.name)]);
+    if (signature !== lastShares) { lastShares = signature; renderShares(state.shares || [], state.folders || []); }
+    const used = state.relayUsed || 0, limit = state.relayLimit || 0;
+    $("relay").textContent = limit ? "今日經由中繼傳送 " + size(used) + "，每日額度 " + size(limit) + "。直接連線不受限制；額度用完後，只有能直接連線的電腦之間繼續傳送，隔天（台灣時間早上 8 點）重新計算。" : "";
+
+    const storage = state.storage || {};
+    const cloud = (state.sync && state.sync.cloud) || {};
+    $("storage-on").hidden = !storage.configured || editingStorage;
+    $("storage-form").hidden = storage.configured && !editingStorage;
+    $("storage-cancel").hidden = !storage.configured;
+    if (storage.configured) {
+      $("storage-summary").textContent = " " + storage.bucket + (storage.prefix ? "/" + storage.prefix : "") + " · " + storage.endpoint + " · " + storage.accessKey + (storage.share ? " · 房間裡的電腦共用" : "");
+      $("storage-status").textContent = cloud.enabled ? ("已備份 " + cloud.stored + " 個檔案" + (cloud.pending ? "，還有 " + cloud.pending + " 個等待上傳" : "") + (cloud.error ? "。最近一次錯誤：" + cloud.error : "")) : "加入房間後開始備份。";
+    }
+
+    const devices = $("devices");
+    devices.replaceChildren();
+    const list = (state.sync && state.sync.devices) || [];
+    if (!list.length) devices.append(el("p", "empty", inRoom ? "目前沒有其他電腦在線上。其他電腦開機並加入同一個房間後，就會自動連上並同步。" : "還沒有加入房間。"));
+    for (const device of list) {
+      const item = el("div", "item");
+      item.append(el("div", "name", device.name), el("div", "path", device.relayed ? "經由中繼連線" : "直接連線"));
+      devices.append(item);
+    }
+  }
+
+  $("create").onclick = () => act("api/room", { create: true });
+  $("join").onclick = () => act("api/room", { room: $("room-input").value });
+  $("room-input").onkeydown = (event) => { if (event.key === "Enter") $("join").click(); };
+  $("leave").onclick = () => { if ($("leave").dataset.armed) act("api/leave", {}); else { $("leave").dataset.armed = "1"; $("leave").textContent = "再按一次確認離開（資料夾會保留）"; } };
+  $("add-folder").onclick = () => act("api/folders/add", {});
+  $("add-share").onclick = () => act("api/shares/create", {});
+  function fillStorage(storage) {
+    $("st-endpoint").value = storage.endpoint || ""; $("st-region").value = storage.region || ""; $("st-bucket").value = storage.bucket || "";
+    $("st-prefix").value = storage.prefix || ""; $("st-access").value = ""; $("st-secret").value = ""; $("st-share").checked = storage.share !== false;
+    $("st-secret").placeholder = storage.configured ? "留空則沿用已儲存的金鑰（需重新輸入 Access Key ID）" : "";
+  }
+  $("storage-edit").onclick = async () => { editingStorage = true; const data = await call("api/state"); fillStorage(data.state.storage || {}); render(data); };
+  $("storage-cancel").onclick = async () => { editingStorage = false; render(await call("api/state")); };
+  $("storage-save").onclick = async () => {
+    $("storage-save").disabled = true; $("storage-save").textContent = "測試中…";
+    const ok = await act("api/storage/save", { endpoint: $("st-endpoint").value, region: $("st-region").value, bucket: $("st-bucket").value, prefix: $("st-prefix").value,
+      accessKey: $("st-access").value, secretKey: $("st-secret").value, share: $("st-share").checked });
+    $("storage-save").disabled = false; $("storage-save").textContent = "測試並儲存";
+    if (ok) { editingStorage = false; $("st-secret").value = ""; render(await call("api/state")); }
+  };
+  $("storage-remove").onclick = () => { if ($("storage-remove").dataset.armed) act("api/storage/remove", {}); else { $("storage-remove").dataset.armed = "1"; $("storage-remove").textContent = "再按一次確認停用（儲存空間裡的檔案會保留）"; } };
+  $("device-name").onfocus = () => { editingName = true; };
+  $("device-name").onblur = () => { editingName = false; };
+  $("rename").onclick = () => act("api/device", { name: $("device-name").value });
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("room-code").textContent); $("copy").textContent = "已複製"; setTimeout(() => { $("copy").textContent = "複製代碼"; }, 1500); }
+    catch { const range = document.createRange(); range.selectNodeContents($("room-code")); getSelection().removeAllRanges(); getSelection().addRange(range); }
+  };
+
+  async function refresh() { try { render(await call("api/state")); } catch (error) { showError(new Error("FolderSync 沒有在執行")); } }
+  refresh();
+  setInterval(refresh, 2000);
+})();
+</script>
+</body>
+</html>

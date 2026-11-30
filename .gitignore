@@ -1,0 +1,4 @@
+*.exe
+*.syso
+/.release/
+/dist/
