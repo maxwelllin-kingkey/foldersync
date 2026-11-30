@@ -16,6 +16,8 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
+
+	"streaming-cdn-sync/internal/update"
 )
 
 // The app installs itself, for the current user only (no administrator):
@@ -55,33 +57,53 @@ func (in Install) shortcut() string {
 
 // Setup copies this executable into place (replacing an older one, which
 // is asked to close first), registers it, and starts the installed copy.
-func (in Install) Setup() error {
+//
+// stopBackground ends the background program (it may run in another
+// session, out of reach of AskToQuit) and waits for it.
+func (in Install) Setup(stopBackground func()) error {
 	self, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	in.AskToQuit(10 * time.Second)
+	if stopBackground != nil {
+		stopBackground()
+	}
 	if err := os.MkdirAll(in.Dir(), 0o755); err != nil {
 		return err
 	}
 	target := in.Exe()
 	// A running executable cannot be overwritten, but it can be renamed aside.
-	old := target + ".old"
-	_ = os.Remove(old)
-	if _, err := os.Stat(target); err == nil {
-		if err := os.Rename(target, old); err != nil {
-			return fmt.Errorf("the installed copy is in use: %w", err)
-		}
+	old, err := update.MoveAside(target)
+	if err != nil {
+		return fmt.Errorf("無法取代已安裝的 %s（%w）。請從系統匣圖示選「結束」後再試一次", target, err)
 	}
-	if err := copyExecutable(self, target); err != nil {
-		_ = os.Rename(old, target)
-		return err
+	var copyErr error
+	// A virus scanner may hold the folder's files for a moment.
+	for attempt := 0; attempt < 10; attempt++ {
+		if copyErr = copyExecutable(self, target); copyErr == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if copyErr != nil {
+		if old != "" {
+			_ = os.Rename(old, target)
+		}
+		return fmt.Errorf("無法寫入 %s（%w）", target, copyErr)
 	}
 	if err := in.register(); err != nil {
 		return err
 	}
 	_ = in.createShortcut()
-	return exec.Command(target, "--started").Start()
+	var startErr error
+	for attempt := 0; attempt < 10; attempt++ {
+		if startErr = exec.Command(target, "--started").Start(); startErr == nil {
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf("已安裝，但無法啟動 %s（%w）。防毒軟體可能擋住了它", target, startErr)
 }
 
 func copyExecutable(from, to string) error {

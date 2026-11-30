@@ -43,6 +43,23 @@ func PublishService(dir string, settings *Settings, version string) error {
 // WithdrawService removes service.json (the background program is ending).
 func WithdrawService(dir string) { _ = os.Remove(serviceFile(dir)) }
 
+// "End FolderSync" in the notification icon stops everything until FolderSync
+// is started again: this file in the app data folder keeps the startup
+// task's checks from bringing the background program back.
+func stoppedFile(dir string) string { return filepath.Join(dir, "stopped") }
+
+// MarkStopped records that the user ended FolderSync.
+func MarkStopped(dir string) { _ = os.WriteFile(stoppedFile(dir), []byte("ended from the notification icon\n"), 0o600) }
+
+// ClearStopped undoes MarkStopped (FolderSync is started again).
+func ClearStopped(dir string) { _ = os.Remove(stoppedFile(dir)) }
+
+// Stopped reports whether the user ended FolderSync.
+func Stopped(dir string) bool {
+	_, err := os.Stat(stoppedFile(dir))
+	return err == nil
+}
+
 // Backend is what the settings window works with: the state now, and the actions.
 type Backend interface {
 	State() State

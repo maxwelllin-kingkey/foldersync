@@ -42,7 +42,8 @@ import (
 var version = "0.1.0-dev"
 
 // updateEvery: how often the background program looks for a new version.
-const updateEvery = 6 * time.Hour
+// updateEvery: how often the background program looks for a new version (a small file).
+const updateEvery = time.Hour
 
 func main() {
 	uninstall := flag.Bool("uninstall", false, "remove the app (synced folders stay)")
@@ -91,7 +92,13 @@ func main() {
 	case !install.Running() && !*portable && *after == 0 && app.Profile() == "":
 		// Only a plain start of a downloaded copy installs (never a restart,
 		// never a test profile, which would take the installed copy's place).
-		if err := install.Setup(); err != nil {
+		stopBackground := func() {
+			if remote, err := app.Connect(app.DataDir()); err == nil {
+				remote.Quit()
+				win.WaitForExit(remote.Info().PID, 15*time.Second)
+			}
+		}
+		if err := install.Setup(stopBackground); err != nil {
 			win.Message(product.Name, "安裝失敗："+err.Error())
 			return
 		}
@@ -164,6 +171,12 @@ func runService(install win.Install) {
 	exe, _ := os.Executable()
 	update.Tidy(exe)
 	logger := openLog("service")
+	// Ended from the notification icon: the startup task's checks do not
+	// bring it back; starting FolderSync again (or signing in) does.
+	if app.Stopped(dir) {
+		logger.Info("not starting: FolderSync was ended from its icon")
+		return
+	}
 	logger.Info("the background program starts", "version", version, "pid", os.Getpid())
 
 	var shell engine.Shell
@@ -326,6 +339,8 @@ func runIcon(install win.Install, background, portable bool) {
 	update.Tidy(exe)
 	dir := app.DataDir()
 	logger := openLog("icon")
+	// Starting FolderSync (or signing in) undoes "End FolderSync".
+	app.ClearStopped(dir)
 
 	remote, err := connect(dir, exe, 20*time.Second)
 	if err != nil {
@@ -397,7 +412,14 @@ func runIcon(install win.Install, background, portable bool) {
 			web := state.Web
 			items = append(items, win.MenuItem{Title: "開啟網頁版", Action: func() { win.Open(web) }})
 		}
-		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "關閉圖示（同步繼續在背景執行）", Action: tray.Quit})
+		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "結束 " + product.Name + "（停止同步）", Action: func() {
+			// Everything stops, the background program too, until FolderSync is started again.
+			app.MarkStopped(dir)
+			current := link.get()
+			current.Quit()
+			win.WaitForExit(current.Info().PID, 10*time.Second)
+			tray.Quit()
+		}})
 		return items
 	}
 	go func() {

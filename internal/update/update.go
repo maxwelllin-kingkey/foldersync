@@ -16,6 +16,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -214,20 +215,51 @@ func (u *Updater) download(ctx context.Context, origin string, manifest Manifest
 // Replace puts downloaded in place of exe: the running program is renamed
 // aside (exe + ".old", removed at the next start), the new one moved in.
 func Replace(exe, downloaded string) error {
-	old := exe + ".old"
-	_ = os.Remove(old)
-	if err := os.Rename(exe, old); err != nil && !errors.Is(err, os.ErrNotExist) {
+	old, err := MoveAside(exe)
+	if err != nil {
 		return err
 	}
 	if err := os.Rename(downloaded, exe); err != nil {
-		_ = os.Rename(old, exe)
+		if old != "" {
+			_ = os.Rename(old, exe)
+		}
 		return err
 	}
 	return nil
 }
 
-// Tidy removes what an earlier update left (the old program, a partial download).
+// MoveAside renames a program (running or not: Windows lets a running
+// program be renamed, not overwritten) to exe.old, so a new one can take its
+// place. An exe.old still in use (an earlier version that has not ended yet)
+// cannot be removed; this one then gets a name of its own (exe.old-<time>),
+// which Tidy removes later. It returns where the program went ("" when there
+// was none).
+func MoveAside(exe string) (string, error) {
+	if _, err := os.Stat(exe); errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	old := exe + ".old"
+	if err := os.Remove(old); err != nil && !errors.Is(err, os.ErrNotExist) {
+		old = fmt.Sprintf("%s.old-%d", exe, time.Now().UnixNano())
+	}
+	var err error
+	// A virus scanner may hold a just-written program for a moment.
+	for attempt := 0; attempt < 20; attempt++ {
+		if err = os.Rename(exe, old); err == nil {
+			return old, nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return "", err
+}
+
+// Tidy removes what earlier updates left (old programs, a partial download).
 func Tidy(exe string) {
 	_ = os.Remove(exe + ".old")
 	_ = os.Remove(exe + ".new")
+	if aside, _ := filepath.Glob(exe + ".old-*"); len(aside) > 0 {
+		for _, file := range aside {
+			_ = os.Remove(file)
+		}
+	}
 }
