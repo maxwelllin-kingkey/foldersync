@@ -18,7 +18,7 @@ import (
 type Config struct {
 	// Origin is the service, e.g. https://streaming-cdn.ewin888.com.
 	Origin string
-	// Room is the room code (8–32 lowercase letters and digits).
+	// Room is the room code (with its check, app.ValidRoom; PCP/1 §4.1).
 	Room string
 	// Name is the member name others see.
 	Name string

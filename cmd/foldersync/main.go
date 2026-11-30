@@ -371,7 +371,8 @@ func runIcon(install win.Install, background, portable bool) {
 	}
 	tray.Menu = func() []win.MenuItem {
 		state := link.State()
-		items := []win.MenuItem{{Title: summary(state), Disabled: true}}
+		// The version on top: after an automatic update it shows the new one.
+		items := []win.MenuItem{{Title: product.Name + " " + shownVersion(state), Disabled: true}, {Title: summary(state), Disabled: true}}
 		if state.Sync.Pending > 0 {
 			items = append(items, win.MenuItem{Title: fmt.Sprintf("同步中 %d 個檔案", state.Sync.Pending), Disabled: true})
 		}
@@ -444,7 +445,7 @@ func runIcon(install win.Install, background, portable bool) {
 					}
 				}
 			}
-			tip := product.Name + "\n" + summary(state)
+			tip := product.Name + " " + shownVersion(state) + "\n" + summary(state)
 			if state.Sync.Pending > 0 {
 				tip += fmt.Sprintf("\n同步中 %d 個檔案", state.Sync.Pending)
 			}
@@ -458,6 +459,15 @@ func runIcon(install win.Install, background, portable bool) {
 	if err := tray.Run(ctx); err != nil {
 		logger.Error("the notification icon failed", "err", err)
 	}
+}
+
+// shownVersion is the background program's version (the one doing the work),
+// or this program's while that is not known yet.
+func shownVersion(state app.State) string {
+	if state.Version != "" {
+		return state.Version
+	}
+	return version
 }
 
 func summary(state app.State) string {

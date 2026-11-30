@@ -133,7 +133,7 @@ func (r *Runner) startShare(config *Config, share Share, folders []engine.Folder
 		logger.Error("a share link could not start", "err", err)
 		return nil
 	}
-	member := room.New(room.Config{Origin: config.Origin, Room: share.ID, Name: config.DeviceName, Key: config.Key, Caps: engine.Caps(),
+	member := room.New(room.Config{Origin: config.Origin, Room: share.Room(), Name: config.DeviceName, Key: config.Key, Caps: engine.Caps(),
 		ForceRelay: os.Getenv("FOLDERSYNC_FORCE_RELAY") != ""}, sync, logger)
 	sync.Attach(member)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -208,7 +208,7 @@ func (r *Runner) sharesStateLocked(config *Config, folders []engine.FolderConfig
 	now := time.Now()
 	list := []ShareState{}
 	for _, share := range config.Shares {
-		state := ShareState{Share: share, Link: r.shareLink(config, share.ID), Expired: share.expired(now)}
+		state := ShareState{Share: share, Link: r.shareLink(config, share.Room()), Expired: share.expired(now)}
 		state.Files = append([]ShareFile(nil), share.Files...)
 		for _, file := range share.Files {
 			root, ok := present[file.FolderID]

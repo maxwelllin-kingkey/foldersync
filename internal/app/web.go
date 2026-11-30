@@ -155,12 +155,12 @@ var errUnknownAction = errors.New("unknown action")
 func (s *Settings) Do(action string, body Request) (warning, err error) {
 	switch action {
 	case "api/room":
-		room := strings.ToLower(strings.TrimSpace(body.Room))
+		room := EnteredRoom(strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(body.Room))), time.Now())
 		if body.Create {
 			room = NewRoomCode()
 		}
 		if !ValidRoom(room) {
-			return nil, errors.New("房間代碼是 8–32 個小寫英文字母或數字")
+			return nil, errors.New("房間代碼不正確，請確認每個字元都輸入正確")
 		}
 		return nil, s.runner.Change(func(c *Config) error { c.Room = room; return nil })
 	case "api/leave":

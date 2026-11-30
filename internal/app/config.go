@@ -37,7 +37,8 @@ type Config struct {
 
 // Share is one share link.
 type Share struct {
-	// ID is the link's room code (ShareCodeLength characters: not guessable).
+	// ID names the link (its state, its folders). It is also its room code;
+	// links made before room codes had a check join Room() instead.
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	// Access: engine.AccessRead (download only) or engine.AccessEdit (new versions too).
@@ -63,6 +64,9 @@ const (
 
 // NewShareCode makes a share link's room code, long enough that nobody finds it by guessing.
 func NewShareCode() string { return roomCode(ShareCodeLength) }
+
+// Room is the link's room code: its ID, with the check added for a link made before the check.
+func (s Share) Room() string { return MigrateRoom(s.ID) }
 
 // DataDir is %LOCALAPPDATA%\<app>: settings, indexes, trash. A profile
 // (FOLDERSYNC_PROFILE, for running two copies on one machine in tests)
@@ -101,7 +105,7 @@ func NewFolderID() string { return randomText(12) }
 
 const roomAlphabet = "abcdefghjkmnpqrstuvwxyz23456789"
 
-// NewRoomCode makes a 10-character room code (PCP/1 §4.1: no i, l, o, 0, 1).
+// NewRoomCode makes a room code: 10 characters (PCP/1 §4.1: no i, l, o, 0, 1) and the check.
 func NewRoomCode() string { return roomCode(10) }
 
 func roomCode(length int) string {
@@ -114,20 +118,7 @@ func roomCode(length int) string {
 			code = append(code, roomAlphabet[int(raw[0])%len(roomAlphabet)])
 		}
 	}
-	return string(code)
-}
-
-// ValidRoom: 8–32 lowercase letters and digits.
-func ValidRoom(room string) bool {
-	if len(room) < 8 || len(room) > 32 {
-		return false
-	}
-	for _, r := range room {
-		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
-			return false
-		}
-	}
-	return true
+	return string(code) + RoomCheck(string(code))
 }
 
 // LoadConfig reads the settings in dir, filling in what a first start needs.
@@ -158,6 +149,11 @@ func LoadConfig(dir string) (*Config, error) {
 			name = "PC"
 		}
 		config.DeviceName, changed = strings.TrimSpace(name), true
+	}
+	// A room from before room codes had a check moves to its new code (the
+	// other computers in the room move to the same one).
+	if moved := MigrateRoom(config.Room); moved != config.Room {
+		config.Room, changed = moved, true
 	}
 	if config.AcceptRoot == "" {
 		home, _ := os.UserHomeDir()
