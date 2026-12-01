@@ -162,12 +162,12 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 		if !ValidRoom(room) {
 			return nil, errors.New("房間代碼不正確，請確認每個字元都輸入正確")
 		}
-		return nil, s.runner.Change(func(c *Config) error { c.Room = room; return nil })
+		return nil, s.runner.Change(func(c *Config) error { c.SwitchRoom(room); return nil })
 	case "api/network/check":
 		s.runner.CheckNetwork()
 		return nil, nil
 	case "api/leave":
-		return nil, s.runner.Change(func(c *Config) error { c.Room = ""; return nil })
+		return nil, s.runner.Change(func(c *Config) error { c.SwitchRoom(""); return nil })
 	case "api/device":
 		name := strings.TrimSpace(body.Name)
 		if name == "" || len([]rune(name)) > 32 {

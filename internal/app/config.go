@@ -26,6 +26,11 @@ type Config struct {
 	DeviceName string                `json:"deviceName"`
 	Key        string                `json:"key"`
 	Folders    []engine.FolderConfig `json:"folders"`
+	// RoomFolders are the folders of the other rooms this device was in, by
+	// room code: each room syncs its own folders, so switching rooms never
+	// takes one room's folders (or what other computers shared there) into
+	// another. Back in a room, its folders come back.
+	RoomFolders map[string][]engine.FolderConfig `json:"roomFolders,omitempty"`
 	// AcceptRoot is where folders other devices share are kept.
 	AcceptRoot string `json:"acceptRoot"`
 	// Shares are the share links: a few files of the synced folders, each
@@ -121,6 +126,28 @@ func roomCode(length int) string {
 	return string(code) + RoomCheck(string(code))
 }
 
+// SwitchRoom moves to room ("" leaves): the current room's folders are put
+// away under its code, and the new room's (none for a new one) are taken out.
+func (c *Config) SwitchRoom(room string) {
+	if room == c.Room {
+		return
+	}
+	if c.Room != "" && len(c.Folders) > 0 {
+		if c.RoomFolders == nil {
+			c.RoomFolders = map[string][]engine.FolderConfig{}
+		}
+		c.RoomFolders[c.Room] = c.Folders
+	}
+	c.Folders = nil
+	if room != "" {
+		if kept, ok := c.RoomFolders[room]; ok {
+			c.Folders = kept
+			delete(c.RoomFolders, room)
+		}
+	}
+	c.Room = room
+}
+
 // LoadConfig reads the settings in dir, filling in what a first start needs.
 func LoadConfig(dir string) (*Config, error) {
 	config := &Config{}
@@ -186,6 +213,12 @@ func (c *Config) Save(dir string) error {
 func (c *Config) clone() *Config {
 	copied := *c
 	copied.Folders = append([]engine.FolderConfig(nil), c.Folders...)
+	if c.RoomFolders != nil {
+		copied.RoomFolders = make(map[string][]engine.FolderConfig, len(c.RoomFolders))
+		for room, folders := range c.RoomFolders {
+			copied.RoomFolders[room] = append([]engine.FolderConfig(nil), folders...)
+		}
+	}
 	if c.Storage != nil {
 		storage := *c.Storage
 		copied.Storage = &storage

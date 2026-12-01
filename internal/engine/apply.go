@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -105,7 +106,7 @@ func (e *Engine) deleteLocal(folder *folderState, tombstone index.Entry) error {
 				return err
 			}
 			folder.index.SetBusy(local.Path, true)
-			err := os.Rename(full, trash)
+			err := moveToTrash(full, trash)
 			folder.index.SetBusy(local.Path, false)
 			if err != nil {
 				return err
@@ -115,6 +116,30 @@ func (e *Engine) deleteLocal(folder *folderState, tombstone index.Entry) error {
 	}
 	folder.index.Put(tombstone, 0)
 	e.changedFolder(folder.config.ID)
+	return nil
+}
+
+// moveToTrash moves a deleted file into this device's trash. The trash sits
+// with the app's data, often on another drive than the synced folder, where
+// a rename cannot go: the file is then copied (time kept) and removed.
+func moveToTrash(full, trash string) error {
+	err := os.Rename(full, trash)
+	if err == nil || !errors.Is(err, errNotSameDevice) {
+		return err
+	}
+	info, statErr := os.Stat(full)
+	if statErr != nil {
+		return statErr
+	}
+	if err := copyFile(full, trash); err != nil {
+		_ = os.Remove(trash)
+		return err
+	}
+	_ = os.Chtimes(trash, info.ModTime(), info.ModTime())
+	if err := os.Remove(full); err != nil {
+		_ = os.Remove(trash) // in use: tried again later, and not kept twice
+		return err
+	}
 	return nil
 }
 

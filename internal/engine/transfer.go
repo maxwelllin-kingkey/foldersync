@@ -177,8 +177,9 @@ func (t *transfers) execute(ctx context.Context, key string, folder *folderState
 		if current.busy {
 			folder.index.SetBusy(entry.Path, false)
 		}
-	case err != nil && (current.entry.Root != entry.Root || current.entry.Deleted):
+	case err != nil && (current.entry.Root != entry.Root || current.entry.Deleted != entry.Deleted):
 		// Something else is wanted at this path now: the partial download is of no use.
+		// (A deletion that failed is not "something else": it waits like any retry.)
 		stale = true
 		current.next = time.Time{}
 	case err != nil:

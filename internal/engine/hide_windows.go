@@ -16,3 +16,6 @@ func hide(path string) {
 	}
 	_ = windows.SetFileAttributes(name, attributes|windows.FILE_ATTRIBUTE_HIDDEN)
 }
+
+// errNotSameDevice: a rename to another drive (moveToTrash copies instead).
+var errNotSameDevice error = windows.ERROR_NOT_SAME_DEVICE
