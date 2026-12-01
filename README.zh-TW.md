@@ -32,7 +32,7 @@
 
 ## 安裝與移除
 
-用 `FolderSync.msi` 安裝（Windows Installer，只裝給目前的使用者，不需要系統管理員）：程式放在 `%LOCALAPPDATA%\Programs\FolderSync`，建立開始功能表捷徑並在登入時啟動，接著詢問一次是否建立開機工作（登入前也同步，需要系統管理員確認一次）。從「設定 → 應用程式」移除；同步過的資料夾和檔案都會留在原處。
+用 `FolderSync.msi` 安裝（Windows Installer，只裝給目前的使用者，不需要系統管理員）：程式放在 `%LOCALAPPDATA%\Programs\FolderSync`，建立開始功能表捷徑並在登入時啟動，接著建立開機工作（登入前也同步；Windows 會請你以系統管理員身分確認一次）。從「設定 → 應用程式」移除；同步過的資料夾和檔案都會留在原處。
 
 ## 授權
 

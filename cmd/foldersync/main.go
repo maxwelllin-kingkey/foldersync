@@ -613,8 +613,11 @@ func openLog(name string) *slog.Logger {
 	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))
 }
 
-// askBackground asks once whether to make the startup task (what it changes
-// is said before Windows asks for approval).
+// askBackground makes the startup task right after installing (the program
+// runs before sign-in like a service), once: no question of ours, only
+// Windows' own administrator confirmation, which a task that runs before
+// sign-in requires. Declined, it is not asked again; the settings window
+// still offers it.
 func askBackground(install win.Install) {
 	if install.BackgroundInstalled() || install.AskedBackground() {
 		return
@@ -625,11 +628,7 @@ func askBackground(install win.Install) {
 		return
 	}
 	install.SetAskedBackground()
-	if win.Ask(product.Name, product.Name+" 已安裝到 "+install.Dir()+"，並會在你登入 Windows 時啟動。\n\n"+
-			"要讓它在電腦開機後、還沒登入時也持續同步嗎？這會建立一個 Windows 開機工作（工作排程器裡的「"+product.Name+"」），下一步 Windows 會請你以系統管理員身分確認。之後可以在設定或解除安裝時移除。\n\n"+
-			product.Name+" 只會連線到 streaming-cdn.ewin888.com 讓你的裝置找到彼此，以及檢查新版本；檔案只在你的裝置之間直接傳送。") {
-		_ = enableBackground(install, install.Exe())
-	}
+	_ = enableBackground(install, install.Exe())
 }
 
 // stopEverything ends the background program (it may run in another
