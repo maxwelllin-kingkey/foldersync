@@ -1,0 +1,71 @@
+<!--
+  FolderSync's Windows Installer package (per user, no administrator needed).
+  Windows Installer (msiexec, signed by Microsoft) puts the program in place,
+  adds the Start menu shortcut and the sign-in start, and registers it under
+  Apps; the program itself no longer writes those (virus scanners treat an
+  unsigned program adding itself to the sign-in start as suspicious).
+  Built by scripts/build-foldersync.ps1 with WiX 5:
+    wix build -arch x64 -d Version=… -d ExePath=… -d IconPath=… FolderSync.wxs
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="FolderSync" Manufacturer="FolderSync" Version="$(Version)" Language="1028" Codepage="950"
+           UpgradeCode="ebd4bd37-ffc9-4147-9a73-bd6315dfcbbd" Scope="perUser" InstallerVersion="500" Compressed="yes">
+    <SummaryInformation Description="FolderSync" Manufacturer="FolderSync" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="已經安裝了較新版本的 FolderSync。" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="FolderSyncIcon" SourceFile="$(IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="FolderSyncIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://streaming-cdn.ewin888.com/products/foldersync" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="FolderSync">
+          <Component Id="Program" Guid="0ad4754b-a30a-4e2b-b27e-b942d73db5da">
+            <File Id="FolderSyncExe" Source="$(ExePath)" Name="FolderSync.exe" KeyPath="no" />
+            <RegistryValue Root="HKCU" Key="Software\FolderSync" Name="Installer" Type="string" Value="msi" KeyPath="yes" />
+            <!-- Start at sign-in (the notification icon). -->
+            <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="FolderSync" Type="string"
+                           Value="&quot;[#FolderSyncExe]&quot; --background" />
+            <!-- What earlier versions (which installed themselves) left: their Apps entry. -->
+            <RemoveRegistryKey Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\FolderSync" Action="removeOnInstall" />
+            <!-- What automatic updates leave beside the program. -->
+            <RemoveFile Id="OldPrograms" Name="FolderSync.exe.old*" On="uninstall" />
+            <RemoveFile Id="NewProgram" Name="FolderSync.exe.new" On="uninstall" />
+            <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+            <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="10f3c7ec-3604-477a-b04a-2a38ecd3072a">
+        <Shortcut Id="StartMenuShortcut" Name="FolderSync" Target="[#FolderSyncExe]" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\FolderSync" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentRef Id="Program" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+
+    <!-- Running copies end before files change (a copy of the new program, from the package). -->
+    <Binary Id="Helper" SourceFile="$(ExePath)" />
+    <CustomAction Id="StopRunning" BinaryRef="Helper" ExeCommand="--stop-all" Execute="immediate" Return="ignore" />
+    <!-- Removing it: the startup task and File Explorer's sync roots, which the program made itself. -->
+    <CustomAction Id="UndoSetup" FileRef="FolderSyncExe" ExeCommand="--msi-uninstall" Execute="immediate" Return="ignore" />
+    <!-- Installed: start it (it asks once about starting before sign-in). -->
+    <CustomAction Id="StartProgram" FileRef="FolderSyncExe" ExeCommand="--started" Execute="immediate" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="UndoSetup" Before="InstallValidate" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="StopRunning" After="UndoSetup" Condition="NOT (REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE)" />
+      <Custom Action="StartProgram" After="InstallFinalize" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

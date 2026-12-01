@@ -33,7 +33,7 @@
 
 ## 安装与卸载
 
-运行 `FolderSync.exe` 会安装到 `%LOCALAPPDATA%\Programs\FolderSync`，在开始菜单创建快捷方式，并询问是否创建开机任务（需要管理员确认一次）。从“设置 → 应用”卸载，或运行 `FolderSync.exe --uninstall`；同步过的文件夹和文件都会保留在原处。
+用 `FolderSync.msi` 安装（Windows Installer，只为当前用户安装，不需要管理员）：程序放在 `%LOCALAPPDATA%\Programs\FolderSync`，创建开始菜单快捷方式并在登录时启动，接着询问一次是否创建开机任务（登录前也同步，需要管理员确认一次）。从“设置 → 应用”卸载；同步过的文件夹和文件都会保留在原处。
 
 ## 许可
 

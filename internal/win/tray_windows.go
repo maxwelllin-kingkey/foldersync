@@ -119,6 +119,9 @@ type MenuItem struct {
 	Separator bool
 	Action    func()
 	Items     []MenuItem
+	// ShowBar draws a bar under the title, filled to Bar (0–1); such an item is information only.
+	ShowBar bool
+	Bar     float64
 }
 
 // Tray is the notification-area icon.
@@ -138,6 +141,8 @@ type Tray struct {
 	created  uint32
 	iconHand windows.Handle
 	runQueue []func()
+	// bars: the items with a bar in the menu being shown (the tray's thread only).
+	bars []MenuItem
 }
 
 // OnUI runs fn on the tray's thread, the one windows are made on (from any goroutine).
@@ -274,6 +279,7 @@ func (t *Tray) showMenu() {
 	}
 	actions := map[uint32]func(){}
 	next := uint32(0)
+	t.bars = nil
 	var build func(items []MenuItem) uintptr
 	build = func(items []MenuItem) uintptr {
 		menu, _, _ := procCreatePopupMenu.Call()
@@ -282,6 +288,11 @@ func (t *Tray) showMenu() {
 			switch {
 			case item.Separator:
 				procAppendMenu.Call(menu, mfSeparator, 0, 0)
+			case item.ShowBar:
+				// Drawn by the tray (WM_MEASUREITEM / WM_DRAWITEM); the item data says which.
+				next++
+				t.bars = append(t.bars, item)
+				procAppendMenu.Call(menu, mfOwnerDraw|mfGrayed, uintptr(next), uintptr(len(t.bars)))
 			case len(item.Items) > 0:
 				// The submenu is destroyed with the menu that holds it.
 				procAppendMenu.Call(menu, mfString|mfPopup, build(item.Items), uintptr(unsafe.Pointer(title)))
@@ -334,6 +345,14 @@ func windowProc(hwnd, message, wParam, lParam uintptr) uintptr {
 		case wmTrayUpdate:
 			t.notify(nimModify)
 			return 0
+		case wmMeasureItem:
+			if t.measureBar(lParam) {
+				return 1
+			}
+		case wmDrawItem:
+			if t.drawBar(lParam) {
+				return 1
+			}
 		case wmTrayRun:
 			t.mu.Lock()
 			queue := t.runQueue

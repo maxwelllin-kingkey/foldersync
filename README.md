@@ -48,10 +48,12 @@ dependencies. Run the tests with `go test ./...`.
 
 ## Installing and removing
 
-Running `FolderSync.exe` installs it to `%LOCALAPPDATA%\Programs\FolderSync`,
-adds a Start menu shortcut, and asks whether to create the startup task (this
-needs one administrator confirmation). Remove it from Settings → Apps, or run
-`FolderSync.exe --uninstall`; synced folders and files stay where they are.
+Install with `FolderSync.msi` (Windows Installer, per user, no administrator
+needed): it puts the program in `%LOCALAPPDATA%\Programs\FolderSync`, adds a
+Start menu shortcut and starts it at sign-in, then asks once whether to create
+the startup task that syncs before anyone signs in (one administrator
+confirmation). Remove it from Settings → Apps; synced folders and files stay
+where they are. The package is built from `installer/FolderSync.wxs` with WiX 5.
 
 ## License
 

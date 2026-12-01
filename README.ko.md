@@ -33,7 +33,7 @@ Windows와 Go 1.26이 필요합니다:
 
 ## 설치와 제거
 
-`FolderSync.exe`를 실행하면 `%LOCALAPPDATA%\Programs\FolderSync`에 설치되고, 시작 메뉴에 바로 가기를 만들며, 시작 작업을 만들지 묻습니다(관리자 확인이 한 번 필요합니다). "설정 → 앱"에서 제거하거나 `FolderSync.exe --uninstall`을 실행하세요. 동기화한 폴더와 파일은 그대로 남습니다.
+`FolderSync.msi`(Windows Installer, 현재 사용자만, 관리자 권한 불필요)로 설치합니다. 프로그램은 `%LOCALAPPDATA%\Programs\FolderSync`에 설치되고, 시작 메뉴 바로 가기를 만들어 로그인할 때 시작하며, 로그인 전부터 동기화하는 시작 작업을 만들지 한 번 묻습니다(관리자 확인 1회). "설정 → 앱"에서 제거할 수 있으며, 동기화한 폴더와 파일은 그대로 남습니다.
 
 ## 라이선스
 

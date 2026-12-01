@@ -165,33 +165,60 @@ func CurrentUserSID() (string, error) {
 	return user.User.Sid.String(), nil
 }
 
-// The installed app's registry entry notes that the startup task exists.
-const backgroundValue = "BackgroundTask"
+// The app's own registry key (HKCU\Software\<name>) notes that the startup
+// task exists, and that the user was asked about it. Earlier versions kept
+// the first under the app's uninstall entry, still read.
+const (
+	backgroundValue = "BackgroundTask"
+	askedValue      = "BackgroundAsked"
+)
 
-// SetBackgroundInstalled notes (or forgets) that the startup task was made.
-func (in Install) SetBackgroundInstalled(installed bool) {
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, uninstallKey+in.Name, registry.SET_VALUE)
+func (in Install) appKey() string { return `Software\` + in.Name }
+
+func (in Install) setFlag(name string, on bool) {
+	key, _, err := registry.CreateKey(registry.CURRENT_USER, in.appKey(), registry.SET_VALUE)
 	if err != nil {
 		return
 	}
 	defer key.Close()
-	if installed {
-		_ = key.SetDWordValue(backgroundValue, 1)
+	if on {
+		_ = key.SetDWordValue(name, 1)
 	} else {
-		_ = key.DeleteValue(backgroundValue)
+		_ = key.DeleteValue(name)
+	}
+}
+
+func flagIn(path, name string) bool {
+	key, err := registry.OpenKey(registry.CURRENT_USER, path, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer key.Close()
+	value, _, err := key.GetIntegerValue(name)
+	return err == nil && value == 1
+}
+
+// SetBackgroundInstalled notes (or forgets) that the startup task was made.
+func (in Install) SetBackgroundInstalled(installed bool) {
+	in.setFlag(backgroundValue, installed)
+	if !installed {
+		if key, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey+in.Name, registry.SET_VALUE); err == nil {
+			_ = key.DeleteValue(backgroundValue)
+			key.Close()
+		}
 	}
 }
 
 // BackgroundInstalled: the startup task was made.
 func (in Install) BackgroundInstalled() bool {
-	key, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey+in.Name, registry.QUERY_VALUE)
-	if err != nil {
-		return false
-	}
-	defer key.Close()
-	value, _, err := key.GetIntegerValue(backgroundValue)
-	return err == nil && value == 1
+	return flagIn(in.appKey(), backgroundValue) || flagIn(uninstallKey+in.Name, backgroundValue)
 }
+
+// AskedBackground: the user was already asked whether to make the startup task.
+func (in Install) AskedBackground() bool { return flagIn(in.appKey(), askedValue) }
+
+// SetAskedBackground notes that the user was asked.
+func (in Install) SetAskedBackground() { in.setFlag(askedValue, true) }
 
 // LockFile holds path exclusively (one background program per user); release lets it go.
 func LockFile(path string) (release func(), err error) {
@@ -225,4 +252,20 @@ func StartDetached(exe string, arguments ...string) error {
 	command = exec.Command(exe, arguments...)
 	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: newProcessGroup}
 	return command.Start()
+}
+
+// StartupTaskExists asks Task Scheduler whether the startup task is there
+// (the registry note can be lost, as earlier versions kept it under their
+// own Apps entry, which the Windows Installer package replaces).
+func StartupTaskExists(name string) bool {
+	return schtasks("/Query", "/TN", name) == nil
+}
+
+// KeepBackgroundNote moves the note that the startup task exists from where
+// earlier versions kept it (their Apps entry, which the Windows Installer
+// package removes) to the app's own key.
+func (in Install) KeepBackgroundNote() {
+	if flagIn(uninstallKey+in.Name, backgroundValue) {
+		in.setFlag(backgroundValue, true)
+	}
 }

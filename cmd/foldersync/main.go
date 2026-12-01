@@ -42,7 +42,6 @@ import (
 // version is set at build time (-ldflags "-X main.version=…").
 var version = "0.1.0-dev"
 
-// updateEvery: how often the background program looks for a new version.
 // updateEvery: how often the background program looks for a new version (a small file).
 const updateEvery = time.Hour
 
@@ -57,7 +56,9 @@ func main() {
 	task := flag.String("task", "", "the startup task's name (an elevated copy does not see the test profile)")
 	after := flag.Int("after", 0, "wait for this process to end first (a restart after an update)")
 	finishRemove := flag.String("finish-remove", "", "remove the installed folder (the uninstaller's copy)")
-	flag.Bool("started", false, "started by the installer")
+	started := flag.Bool("started", false, "started by the installer")
+	stopAll := flag.Bool("stop-all", false, "end every running copy (the Windows Installer package, before it changes files)")
+	msiUninstall := flag.Bool("msi-uninstall", false, "undo what the app set up (the Windows Installer package, before it removes files)")
 	flag.Parse()
 	install := win.Install{Name: product.Name, Publisher: product.Name, Version: version}
 	if *after > 0 {
@@ -90,6 +91,11 @@ func main() {
 		removeApp(install)
 	case *service:
 		runService(install)
+	// The Windows Installer package runs these (from its own temporary copy, never installing).
+	case *stopAll:
+		stopEverything(install)
+	case *msiUninstall:
+		removeForInstaller(install)
 	case !install.Running() && !*portable && *after == 0 && app.Profile() == "":
 		// Only a plain start of a downloaded copy installs (never a restart,
 		// never a test profile, which would take the installed copy's place).
@@ -104,14 +110,13 @@ func main() {
 			return
 		}
 		// The installed copy runs from now on; the startup task points at it.
-		// What it changes on the computer is said before Windows asks for approval.
-		if !install.BackgroundInstalled() && win.Ask(product.Name, product.Name+" 已安裝到 "+install.Dir()+"，並會在你登入 Windows 時啟動。\n\n"+
-			"要讓它在電腦開機後、還沒登入時也持續同步嗎？這會建立一個 Windows 開機工作（工作排程器裡的「"+product.Name+"」），下一步 Windows 會請你以系統管理員身分確認。之後可以在設定或解除安裝時移除。\n\n"+
-			product.Name+" 只會連線到 streaming-cdn.ewin888.com 讓你的裝置找到彼此，以及檢查新版本；檔案只在你的裝置之間直接傳送。") {
-			_ = enableBackground(install, install.Exe())
-		}
+		askBackground(install)
 		_ = win.StartDetached(install.Exe(), "--started")
 	default:
+		// After the Windows Installer package installs it: the startup task question, once.
+		if *started && install.Running() {
+			askBackground(install)
+		}
 		runIcon(install, *background, *portable || !install.Running())
 	}
 }
@@ -179,6 +184,10 @@ func runService(install win.Install) {
 		return
 	}
 	logger.Info("the background program starts", "version", version, "pid", os.Getpid())
+	// The settings show whether the startup task exists: a lost note is found again.
+	if !install.BackgroundInstalled() && win.StartupTaskExists(taskName()) {
+		install.SetBackgroundInstalled(true)
+	}
 
 	var shell engine.Shell
 	var explorerShell *explorer.Explorer
@@ -398,7 +407,7 @@ func runIcon(install win.Install, background, portable bool) {
 			items = append(items, win.MenuItem{Title: line, Disabled: true})
 		}
 		if state.RelayLimit > 0 {
-			items = append(items, win.MenuItem{Title: relayLine(state), Disabled: true})
+			items = append(items, win.MenuItem{Title: relayLine(state), ShowBar: true, Bar: relayShare(state)})
 		}
 		items = append(items, win.MenuItem{Title: "重新檢測網路", Action: func() {
 			go func() { _, _ = link.Do("api/network/check", app.Request{}) }()
@@ -543,18 +552,21 @@ func connectionsLine(state app.State) string {
 	}
 }
 
-// relayLine is today's relayed bytes as a bar: ■■■□□□□□□□ 600 MB / 2.0 GB (30%).
-func relayLine(state app.State) string {
+// relayShare is how much of today's relay allowance is used (0–1).
+func relayShare(state app.State) float64 {
+	if state.RelayLimit <= 0 {
+		return 0
+	}
 	share := float64(state.RelayUsed) / float64(state.RelayLimit)
 	if share > 1 {
 		share = 1
 	}
-	filled := int(share*10 + 0.5)
-	if state.RelayUsed > 0 && filled == 0 {
-		filled = 1
-	}
-	bar := strings.Repeat("■", filled) + strings.Repeat("□", 10-filled)
-	return fmt.Sprintf("今日中繼 %s %s / %s（%d%%）", bar, bytesText(state.RelayUsed), bytesText(state.RelayLimit), int(share*100))
+	return share
+}
+
+// relayLine is the text above the relay bar: 今日中繼 600 MB / 2.0 GB（30%）.
+func relayLine(state app.State) string {
+	return fmt.Sprintf("今日中繼 %s / %s（%d%%）", bytesText(state.RelayUsed), bytesText(state.RelayLimit), int(relayShare(state)*100))
 }
 
 func bytesText(bytes int64) string {
@@ -599,6 +611,55 @@ func openLog(name string) *slog.Logger {
 		level = slog.LevelDebug
 	}
 	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))
+}
+
+// askBackground asks once whether to make the startup task (what it changes
+// is said before Windows asks for approval).
+func askBackground(install win.Install) {
+	if install.BackgroundInstalled() || install.AskedBackground() {
+		return
+	}
+	// The task may be there although its note was lost (an earlier version's Apps entry).
+	if win.StartupTaskExists(taskName()) {
+		install.SetBackgroundInstalled(true)
+		return
+	}
+	install.SetAskedBackground()
+	if win.Ask(product.Name, product.Name+" 已安裝到 "+install.Dir()+"，並會在你登入 Windows 時啟動。\n\n"+
+			"要讓它在電腦開機後、還沒登入時也持續同步嗎？這會建立一個 Windows 開機工作（工作排程器裡的「"+product.Name+"」），下一步 Windows 會請你以系統管理員身分確認。之後可以在設定或解除安裝時移除。\n\n"+
+			product.Name+" 只會連線到 streaming-cdn.ewin888.com 讓你的裝置找到彼此，以及檢查新版本；檔案只在你的裝置之間直接傳送。") {
+		_ = enableBackground(install, install.Exe())
+	}
+}
+
+// stopEverything ends the background program (it may run in another
+// session, before sign-in) and the icon, and waits for them.
+func stopEverything(install win.Install) {
+	install.KeepBackgroundNote()
+	if remote, err := app.Connect(app.DataDir()); err == nil {
+		remote.Quit()
+		win.WaitForExit(remote.Info().PID, 15*time.Second)
+	}
+	install.AskToQuit(10 * time.Second)
+}
+
+// removeForInstaller undoes what the app set up itself (the startup task,
+// File Explorer's sync roots) when the Windows Installer package removes it;
+// the package removes the files, shortcut and registry entries.
+func removeForInstaller(install win.Install) {
+	stopEverything(install)
+	if install.BackgroundInstalled() {
+		self, _ := os.Executable()
+		if err := win.RunElevated(self, []string{"--remove-service", "--task", taskName()}); err == nil {
+			install.SetBackgroundInstalled(false)
+		}
+	}
+	if config, err := app.LoadConfig(app.DataDir()); err == nil && explorer.Available() {
+		shell := &explorer.Explorer{Provider: providerName()}
+		for _, folder := range config.Folders {
+			_ = shell.Remove(folder)
+		}
+	}
 }
 
 func removeApp(install win.Install) {
