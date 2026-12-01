@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"streaming-cdn-sync/internal/app"
+	"streaming-cdn-sync/internal/netcheck"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/win"
 )
@@ -158,7 +159,7 @@ func (s *Settings) build() (*window, error) {
 		v.roomInput, v.joinRoom, v.roomCode, v.copyCode, v.roomNote, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom, v.summary)
 
 	// ---- folders
-	v.folderIntro = w.Label("這些資料夾會和房間裡的其他電腦保持一致。新增的資料夾會分享給房間裡的所有電腦。")
+	v.folderIntro = w.Label("這些資料夾會和房間裡的其他電腦保持一致。新增的資料夾會同步到房間裡的所有電腦。")
 	v.folders = w.List([]string{"名稱", "狀態", "檔案", "位置"}, []int{3, 3, 1, 7})
 	v.folders.OnChange = v.enableFolderButtons
 	v.folders.OnDouble = v.openSelectedFolder
@@ -441,7 +442,7 @@ func (v *window) refresh() {
 	}
 	v.folders.SetRows(keys, rows)
 	v.enableFolderButtons()
-	v.acceptRoot.SetText("其他電腦分享的資料夾會放在 " + state.AcceptRoot)
+	v.acceptRoot.SetText("其他電腦同步過來的資料夾會放在 " + state.AcceptRoot)
 
 	// the program
 	versionText := "版本 " + state.Version
@@ -465,7 +466,7 @@ func (v *window) refresh() {
 	}
 	v.version.SetText(versionText + "。")
 	if state.Background {
-		v.background.SetText("背景同步：已啟用。電腦開機後、還沒登入時也會同步和分享。")
+		v.background.SetText("背景同步：已啟用。電腦開機後、還沒登入時也會同步。")
 	} else {
 		v.background.SetText("背景同步：未啟用。目前要登入 Windows 後才會同步；啟用時需要系統管理員確認一次。")
 	}
@@ -539,7 +540,7 @@ func (v *window) refresh() {
 	}
 	v.devices.SetRows(keys, rows)
 	if state.RelayLimit > 0 {
-		v.relay.SetText(fmt.Sprintf("今日經由中繼傳送 %s，每日額度 %s（台灣時間早上 8 點重新計算）。直接連線和雲端儲存空間不受限制。", size(state.RelayUsed), size(state.RelayLimit)))
+		v.relay.SetText(networkText(state) + fmt.Sprintf("今日經由中繼傳送 %s，每日額度 %s（台灣時間早上 8 點重新計算）。直接連線和雲端儲存空間不受限制。", size(state.RelayUsed), size(state.RelayLimit)))
 	}
 	v.layout(v.lastWidth, v.lastHeight)
 }
@@ -596,4 +597,20 @@ func (v *window) showShare() {
 		rows = append(rows, []string{names[file.FolderID] + " / " + file.Path, state})
 	}
 	v.files.SetRows(keys, rows)
+}
+
+// networkText says what this network allows, as the first sentence of the connection page.
+func networkText(state app.State) string {
+	switch state.Network.Kind {
+	case netcheck.Direct:
+		return "這個網路可以直接連線。"
+	case netcheck.Restricted:
+		return "這個網路的直接連線受限：對方的網路也受限時會經由中繼。"
+	case netcheck.Blocked:
+		return "這個網路封鎖了 UDP，所有連線都會經由中繼。"
+	case netcheck.Offline:
+		return "目前連不上伺服器。"
+	default:
+		return "正在檢測網路。"
+	}
 }

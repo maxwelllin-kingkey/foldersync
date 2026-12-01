@@ -32,6 +32,7 @@ import (
 	"streaming-cdn-sync/internal/app"
 	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/explorer"
+	"streaming-cdn-sync/internal/netcheck"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/ui"
 	"streaming-cdn-sync/internal/update"
@@ -75,7 +76,7 @@ func main() {
 		if name == "" || !strings.HasPrefix(name, product.Name) {
 			name = taskName()
 		}
-		if err := win.CreateStartupTask(name, product.Name+" 背景同步：電腦開機後、登入前也持續同步與分享。", *user, exe); err != nil {
+		if err := win.CreateStartupTask(name, product.Name+" 背景同步：電腦開機後、登入前也持續同步。", *user, exe); err != nil {
 			win.Message(product.Name, "無法建立開機工作："+err.Error())
 			os.Exit(1)
 		}
@@ -391,6 +392,17 @@ func runIcon(install win.Install, background, portable bool) {
 		if state.Sync.Pending > 0 {
 			items = append(items, win.MenuItem{Title: fmt.Sprintf("同步中 %d 個檔案", state.Sync.Pending), Disabled: true})
 		}
+		// The network, how the connected devices are reached, and today's relay allowance.
+		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: networkLine(state), Disabled: true})
+		if line := connectionsLine(state); line != "" {
+			items = append(items, win.MenuItem{Title: line, Disabled: true})
+		}
+		if state.RelayLimit > 0 {
+			items = append(items, win.MenuItem{Title: relayLine(state), Disabled: true})
+		}
+		items = append(items, win.MenuItem{Title: "重新檢測網路", Action: func() {
+			go func() { _, _ = link.Do("api/network/check", app.Request{}) }()
+		}})
 		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "開啟設定", Action: openSettings(-1)})
 		// Every synced folder, and where other computers' folders are kept.
 		var places []win.MenuItem
@@ -402,7 +414,7 @@ func runIcon(install win.Install, background, portable bool) {
 			places = append(places, win.MenuItem{Separator: true})
 		}
 		acceptRoot := state.AcceptRoot
-		places = append(places, win.MenuItem{Title: "其他電腦分享的資料夾\t" + acceptRoot, Action: func() { _ = os.MkdirAll(acceptRoot, 0o755); win.Open(acceptRoot) }})
+		places = append(places, win.MenuItem{Title: "其他電腦同步過來的資料夾\t" + acceptRoot, Action: func() { _ = os.MkdirAll(acceptRoot, 0o755); win.Open(acceptRoot) }})
 		items = append(items, win.MenuItem{Title: "開啟資料夾位置", Items: places})
 		items = append(items,
 			win.MenuItem{Title: "新增同步資料夾…", Action: openSettings(ui.TabFolders)},
@@ -471,6 +483,9 @@ func runIcon(install win.Install, background, portable bool) {
 			if state.Sync.Pending > 0 {
 				tip += fmt.Sprintf("\n同步中 %d 個檔案", state.Sync.Pending)
 			}
+			if state.RelayLimit > 0 {
+				tip += "\n今日中繼 " + bytesText(state.RelayUsed) + " / " + bytesText(state.RelayLimit)
+			}
 			tray.SetTooltip(tip)
 		}
 	}()
@@ -490,6 +505,67 @@ func shownVersion(state app.State) string {
 		return state.Version
 	}
 	return version
+}
+
+// networkLine says what this network allows (the background program checks it).
+func networkLine(state app.State) string {
+	switch {
+	case state.Network.Checked == 0:
+		return "網路：檢測中…"
+	case state.Network.Kind == netcheck.Direct:
+		return "網路：可直接連線"
+	case state.Network.Kind == netcheck.Restricted:
+		return "網路：直連受限（對方網路也受限時會經由中繼）"
+	case state.Network.Kind == netcheck.Blocked:
+		return "網路：UDP 被封鎖，連線都會經由中繼"
+	default:
+		return "網路：無法連上伺服器"
+	}
+}
+
+// connectionsLine counts the connected devices by how they are reached ("" with none).
+func connectionsLine(state app.State) string {
+	direct, relayed := 0, 0
+	for _, device := range state.Sync.Devices {
+		if device.Relayed {
+			relayed++
+		} else {
+			direct++
+		}
+	}
+	switch {
+	case direct+relayed == 0:
+		return ""
+	case relayed == 0:
+		return fmt.Sprintf("連線：%d 台都是直接連線", direct)
+	default:
+		return fmt.Sprintf("連線：%d 台直接連線、%d 台經由中繼", direct, relayed)
+	}
+}
+
+// relayLine is today's relayed bytes as a bar: ■■■□□□□□□□ 600 MB / 2.0 GB (30%).
+func relayLine(state app.State) string {
+	share := float64(state.RelayUsed) / float64(state.RelayLimit)
+	if share > 1 {
+		share = 1
+	}
+	filled := int(share*10 + 0.5)
+	if state.RelayUsed > 0 && filled == 0 {
+		filled = 1
+	}
+	bar := strings.Repeat("■", filled) + strings.Repeat("□", 10-filled)
+	return fmt.Sprintf("今日中繼 %s %s / %s（%d%%）", bar, bytesText(state.RelayUsed), bytesText(state.RelayLimit), int(share*100))
+}
+
+func bytesText(bytes int64) string {
+	switch {
+	case bytes >= 1<<30:
+		return fmt.Sprintf("%.1f GB", float64(bytes)/(1<<30))
+	case bytes >= 1<<20:
+		return fmt.Sprintf("%.0f MB", float64(bytes)/(1<<20))
+	default:
+		return fmt.Sprintf("%d KB", bytes/1024)
+	}
 }
 
 func summary(state app.State) string {

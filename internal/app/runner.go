@@ -31,6 +31,10 @@ type Runner struct {
 	shares  map[string]*shareRun
 	relay   *engine.RelayMeter
 	cloud   *bucket.Client
+	// network: what the network allows (network.go).
+	network      NetworkState
+	networkAgain bool
+	networkAsk   chan struct{}
 
 	// Version, UpdateStatus and BackgroundInstalled fill the state's fields (set before Start).
 	Version             string
@@ -46,7 +50,7 @@ func NewRunner(dir string, shell engine.Shell, logger *slog.Logger) (*Runner, er
 		return nil, err
 	}
 	runner := &Runner{dir: dir, shell: shell, logger: logger, config: config, shares: map[string]*shareRun{},
-		relay: engine.NewRelayMeter(filepath.Join(dir, "relay.json"), 0)}
+		relay: engine.NewRelayMeter(filepath.Join(dir, "relay.json"), 0), networkAsk: make(chan struct{}, 1)}
 	go runner.watchExpiry()
 	return runner, nil
 }
@@ -62,6 +66,9 @@ func (r *Runner) Config() Config {
 func (r *Runner) Start() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if !r.started {
+		go r.watchNetwork(context.Background())
+	}
 	r.started = true
 	r.startLocked()
 }
@@ -225,6 +232,8 @@ type State struct {
 	// RelayUsed / RelayLimit: today's relayed bytes on this device, and its allowance.
 	RelayUsed  int64 `json:"relayUsed"`
 	RelayLimit int64 `json:"relayLimit"`
+	// Network: whether this network allows direct connections (netcheck).
+	Network NetworkState `json:"network"`
 	Device  string        `json:"device"`
 	Sync    engine.Status `json:"sync"`
 	Folders []engine.FolderConfig `json:"folders"`
@@ -239,9 +248,11 @@ func (r *Runner) State() State {
 		folders = sync.Folders()
 	}
 	shares := r.sharesStateLocked(config, folders)
+	network := r.network
 	r.mu.Unlock()
 	state := State{Running: sync != nil, Error: errText, Room: config.Room, Device: config.DeviceName, Folders: config.Folders, Shares: shares}
 	state.RelayUsed, state.RelayLimit = r.relay.Usage()
+	state.Network = network
 	state.Storage = config.Storage.view()
 	state.AcceptRoot = config.AcceptRoot
 	state.Version = r.Version

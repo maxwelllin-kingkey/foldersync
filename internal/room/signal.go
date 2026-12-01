@@ -122,3 +122,17 @@ func iceServers(ctx context.Context, origin string, relay bool) ([]webrtc.ICESer
 	}
 	return body.IceServers, nil
 }
+
+// DiscoveryServers lists the service's discovery (STUN) server URLs, for
+// checking what the network allows (netcheck).
+func DiscoveryServers(ctx context.Context, origin string) ([]string, error) {
+	servers, err := iceServers(ctx, origin, false)
+	if err != nil {
+		return nil, err
+	}
+	var urls []string
+	for _, server := range servers {
+		urls = append(urls, server.URLs...)
+	}
+	return urls, nil
+}
