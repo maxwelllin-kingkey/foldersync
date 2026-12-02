@@ -77,7 +77,7 @@
   <section class="card">
     <h2>同步中的資料夾</h2>
     <div class="list" id="folders"></div>
-    <div class="row"><button class="primary" id="add-folder">新增分享資料夾</button></div>
+    <div class="row"><button class="primary" id="add-folder">新增同步資料夾</button></div>
     <p class="muted" id="accept-root"></p>
   </section>
 
@@ -107,6 +107,15 @@
       <span></span><div class="row"><button class="primary" id="storage-save">測試並儲存</button><button id="storage-cancel" hidden>取消</button></div>
     </div>
     <p class="notice" id="storage-notice" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>網路連線</h2>
+    <p id="net-line"></p>
+    <div class="list" id="net-routes" hidden></div>
+    <p id="net-verdict" hidden></p>
+    <div class="row"><button id="net-check">檢查網路連線</button><span class="muted" id="net-when"></span></div>
+    <p class="muted">測試網站連線、直連，以及中繼的三種走法（UDP、TCP 3478、TCP 80）。連不上房間裡的其他成員時，用它找出是哪一種連線被這個網路擋住。</p>
   </section>
 
   <section class="card">
@@ -212,14 +221,14 @@
     $("room-code").textContent = state.room || "";
     $("web-link").textContent = state.web || "";
     $("web-link").href = state.web || "#";
-    $("accept-root").textContent = "其他電腦分享的資料夾會放在 " + data.acceptRoot;
+    $("accept-root").textContent = "其他電腦同步過來的資料夾會放在 " + data.acceptRoot;
     if (state.error) showError(new Error(state.error));
 
     const pending = {};
     for (const folder of (state.sync && state.sync.folders) || []) pending[folder.id] = folder;
     const folders = $("folders");
     folders.replaceChildren();
-    if (!state.folders || !state.folders.length) folders.append(el("p", "empty", inRoom ? "還沒有資料夾。新增一個要分享的資料夾，或等其他電腦分享。" : "加入房間後就可以分享資料夾。"));
+    if (!state.folders || !state.folders.length) folders.append(el("p", "empty", inRoom ? "還沒有資料夾。新增一個要同步的資料夾，或等其他電腦同步過來。" : "加入房間後就可以同步資料夾。"));
     for (const folder of state.folders || []) {
       const info = pending[folder.id] || {};
       const item = el("div", "item");
@@ -253,6 +262,8 @@
       $("storage-status").textContent = cloud.enabled ? ("已備份 " + cloud.stored + " 個檔案" + (cloud.pending ? "，還有 " + cloud.pending + " 個等待上傳" : "") + (cloud.error ? "。最近一次錯誤：" + cloud.error : "")) : "加入房間後開始備份。";
     }
 
+    renderNetwork(state.network || {});
+
     const devices = $("devices");
     devices.replaceChildren();
     const list = (state.sync && state.sync.devices) || [];
@@ -263,6 +274,44 @@
       devices.append(item);
     }
   }
+
+  // The network, and the last full connection check (the same five lines as connection-check.html).
+  const ROUTE_WORDS = { ok: "可以", blocked: "被擋", quota: "這個網路今天的額度已用完", unavailable: "暫時無法使用" };
+  const NET_LINES = { direct: "可以直接連線", restricted: "直連受限（對方網路也受限時會經由中繼）", blocked: "UDP 被封鎖，連線都會經由中繼", offline: "無法連上伺服器" };
+  let netAsked = false;
+  function renderNetwork(network) {
+    $("net-line").textContent = "目前網路：" + (network.checked ? NET_LINES[network.kind] || NET_LINES.offline : "檢測中…");
+    if (!network.checking) netAsked = false;
+    $("net-check").disabled = netAsked;
+    $("net-check").textContent = netAsked ? "檢查中…（約 20 秒）" : "檢查網路連線";
+    const routes = network.routes;
+    $("net-routes").hidden = !routes;
+    $("net-verdict").hidden = !routes;
+    $("net-when").textContent = network.routesChecked ? "上次檢查：" + new Date(network.routesChecked).toLocaleString() : "";
+    if (!routes) return;
+    const directOK = network.kind === "direct" || network.kind === "restricted";
+    const rows = [
+      ["網站連線（HTTPS）", routes.site, routes.site === "ok"],
+      ["直連（UDP）", network.kind === "direct" ? "ok" : network.kind === "restricted" ? "受限" : "blocked", directOK],
+      ["中繼（UDP）", routes.relayUdp, routes.relayUdp === "ok"],
+      ["中繼（TCP 3478）", routes.relayTcp, routes.relayTcp === "ok"],
+      ["中繼（TCP 80）", routes.relayHttp, routes.relayHttp === "ok"]
+    ];
+    $("net-routes").replaceChildren(...rows.map(([name, value, ok]) => {
+      const item = el("div", "item");
+      const box = el("div", "actions");
+      box.append(el("span", "chip" + (ok ? "" : " warn"), ROUTE_WORDS[value] || value || "—"));
+      item.append(el("div", "name", name), box);
+      return item;
+    }));
+    const relayOK = ["relayUdp", "relayTcp", "relayHttp"].some((key) => routes[key] === "ok");
+    $("net-verdict").textContent = routes.site !== "ok" ? "這台電腦連不到我們的網站，請確認網路連線，或這個網路是否封鎖了本站。"
+      : directOK ? "這個網路可以直連。如果還是連不上，問題比較可能在房間裡的另一端。"
+      : relayOK ? "這個網路擋住了直連，但中繼可以用，應該能透過中繼連上房間。"
+      : routes.relayUdp === "quota" ? "這個網路擋住了直連，而今天這個網路的中繼額度已經用完，明天會重置。"
+      : "這個網路只允許一般網頁連線，直連和目前的中繼方式都被擋住，所以連不上房間裡的其他成員。";
+  }
+  $("net-check").onclick = () => { netAsked = true; $("net-check").disabled = true; $("net-check").textContent = "檢查中…（約 20 秒）"; act("api/network/check", { full: true }); };
 
   $("create").onclick = () => act("api/room", { create: true });
   $("join").onclick = () => act("api/room", { room: $("room-input").value });

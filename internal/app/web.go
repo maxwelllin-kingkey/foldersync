@@ -146,6 +146,8 @@ type Request struct {
 	// Paths the settings window picked (its pickers run in the signed-in
 	// session; the background program has no screen). Empty: pick here.
 	Paths []string `json:"paths,omitempty"`
+	// api/network/check: also try the site and each relay route.
+	Full bool `json:"full,omitempty"`
 }
 
 var errUnknownAction = errors.New("unknown action")
@@ -164,7 +166,7 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 		}
 		return nil, s.runner.Change(func(c *Config) error { c.SwitchRoom(room); return nil })
 	case "api/network/check":
-		s.runner.CheckNetwork()
+		s.runner.CheckNetwork(body.Full)
 		return nil, nil
 	case "api/leave":
 		return nil, s.runner.Change(func(c *Config) error { c.SwitchRoom(""); return nil })

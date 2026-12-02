@@ -34,6 +34,7 @@ import (
 	"streaming-cdn-sync/internal/explorer"
 	"streaming-cdn-sync/internal/netcheck"
 	"streaming-cdn-sync/internal/product"
+	"streaming-cdn-sync/internal/room"
 	"streaming-cdn-sync/internal/ui"
 	"streaming-cdn-sync/internal/update"
 	"streaming-cdn-sync/internal/win"
@@ -192,7 +193,7 @@ func runService(install win.Install) {
 	var shell engine.Shell
 	var explorerShell *explorer.Explorer
 	if explorer.Available() {
-		explorerShell = &explorer.Explorer{Provider: providerName(), Icon: exe + ",0", Version: version, Logger: logger}
+		explorerShell = explorerFor(exe+",0", logger)
 		shell = explorerShell
 	}
 	runner, err := app.NewRunner(dir, shell, logger)
@@ -374,7 +375,7 @@ func runIcon(install win.Install, background, portable bool) {
 	// Show sync state in File Explorer: the sync roots are registered from the signed-in session.
 	var explorerShell *explorer.Explorer
 	if explorer.Available() {
-		explorerShell = &explorer.Explorer{Provider: providerName(), Icon: exe + ",0", Version: version, Logger: logger}
+		explorerShell = explorerFor(exe+",0", logger)
 	}
 
 	window := ui.New(link, win.AppIcon(false))
@@ -409,9 +410,7 @@ func runIcon(install win.Install, background, portable bool) {
 		if state.RelayLimit > 0 {
 			items = append(items, win.MenuItem{Title: relayLine(state), ShowBar: true, Bar: relayShare(state)})
 		}
-		items = append(items, win.MenuItem{Title: "重新檢測網路", Action: func() {
-			go func() { _, _ = link.Do("api/network/check", app.Request{}) }()
-		}})
+		items = append(items, win.MenuItem{Title: "檢查網路連線…", Action: func() { go checkConnection(link) }})
 		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "開啟設定", Action: openSettings(-1)})
 		// Every synced folder, and where other computers' folders are kept.
 		var places []win.MenuItem
@@ -530,6 +529,74 @@ func networkLine(state app.State) string {
 	default:
 		return "網路：無法連上伺服器"
 	}
+}
+
+// checkConnection runs a full check (the network, the site and each relay
+// route) and shows what it found; the same five lines as the web page's
+// connection check (connection-check.html).
+func checkConnection(link *backend) {
+	before := link.State().Network.RoutesChecked
+	if _, err := link.Do("api/network/check", app.Request{Full: true}); err != nil {
+		win.Message(product.Name, "無法檢查網路連線："+err.Error())
+		return
+	}
+	deadline := time.Now().Add(70 * time.Second)
+	state := link.State()
+	for time.Now().Before(deadline) && (state.Network.Checking || state.Network.RoutesChecked == before) {
+		time.Sleep(500 * time.Millisecond)
+		state = link.State()
+	}
+	win.Message(product.Name+" 網路連線檢查", connectionReport(state.Network))
+}
+
+// connectionReport puts a full check into words.
+func connectionReport(network app.NetworkState) string {
+	routes := network.Routes
+	if routes == nil {
+		return "檢查沒有完成，請稍後再試一次。"
+	}
+	word := func(value string) string {
+		switch value {
+		case room.RouteOK:
+			return "可以"
+		case room.RouteQuota:
+			return "這個網路今天的額度已用完"
+		case room.RouteUnavailable:
+			return "暫時無法使用"
+		default:
+			return "被擋"
+		}
+	}
+	direct := "被擋"
+	switch network.Kind {
+	case netcheck.Direct:
+		direct = "可以"
+	case netcheck.Restricted:
+		direct = "受限（對方網路也受限時要經由中繼）"
+	}
+	relayOK := routes.RelayUDP == room.RouteOK || routes.RelayTCP == room.RouteOK || routes.RelayHTTP == room.RouteOK
+	var verdict string
+	switch {
+	case routes.Site != room.RouteOK:
+		verdict = "這台電腦連不到我們的網站，請確認網路連線，或這個網路是否封鎖了本站。"
+	case network.Kind == netcheck.Direct || network.Kind == netcheck.Restricted:
+		verdict = "這個網路可以直連。如果還是連不上，問題比較可能在房間裡的另一端。"
+	case relayOK:
+		verdict = "這個網路擋住了直連，但中繼可以用，應該能透過中繼連上房間。"
+	case routes.RelayUDP == room.RouteQuota:
+		verdict = "這個網路擋住了直連，而今天這個網路的中繼額度已經用完，明天會重置。"
+	default:
+		verdict = "這個網路只允許一般網頁連線，直連和目前的中繼方式都被擋住，所以連不上房間裡的其他成員。"
+	}
+	return strings.Join([]string{
+		"網站連線（HTTPS）：" + word(routes.Site),
+		"直連（UDP）：" + direct,
+		"中繼（UDP）：" + word(routes.RelayUDP),
+		"中繼（TCP 3478）：" + word(routes.RelayTCP),
+		"中繼（TCP 80）：" + word(routes.RelayHTTP),
+		"",
+		verdict,
+	}, "\n")
 }
 
 // connectionsLine counts the connected devices by how they are reached ("" with none).
@@ -654,7 +721,7 @@ func removeForInstaller(install win.Install) {
 		}
 	}
 	if config, err := app.LoadConfig(app.DataDir()); err == nil && explorer.Available() {
-		shell := &explorer.Explorer{Provider: providerName()}
+		shell := explorerFor("", nil)
 		for _, folder := range config.Folders {
 			_ = shell.Remove(folder)
 		}
@@ -675,7 +742,7 @@ func removeApp(install win.Install) {
 		}
 	}
 	if config, err := app.LoadConfig(dir); err == nil && explorer.Available() {
-		shell := &explorer.Explorer{Provider: providerName()}
+		shell := explorerFor("", nil)
 		for _, folder := range config.Folders {
 			_ = shell.Remove(folder)
 		}
@@ -685,6 +752,14 @@ func removeApp(install win.Install) {
 		return
 	}
 	win.Message(product.Name, product.Name+" 已移除。同步過的資料夾和裡面的檔案都還在原處。")
+}
+
+// explorerFor shows this copy's folders in File Explorer. A test profile's
+// folders are registered with the Cloud Files API alone: they work the same
+// but are not added to the navigation pane (owner, 2026-12-02: test runs had
+// left their folders there).
+func explorerFor(icon string, logger *slog.Logger) *explorer.Explorer {
+	return &explorer.Explorer{Provider: providerName(), Icon: icon, Version: version, Logger: logger, LowLevel: app.Profile() != ""}
 }
 
 // providerName names this copy's sync roots (a test profile's are its own).

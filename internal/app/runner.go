@@ -34,6 +34,7 @@ type Runner struct {
 	// network: what the network allows (network.go).
 	network      NetworkState
 	networkAgain bool
+	networkFull  bool
 	networkAsk   chan struct{}
 
 	// Version, UpdateStatus and BackgroundInstalled fill the state's fields (set before Start).
