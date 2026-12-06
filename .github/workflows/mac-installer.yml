@@ -40,7 +40,8 @@ jobs:
           sh installer/mac-app-check.sh /Volumes/FolderSync/FolderSync.app
           hdiutil detach /Volumes/FolderSync
           hdiutil attach out/FolderSync.dmg
-          sleep 4
+          open /Volumes/FolderSync
+          sleep 6
           screencapture -x out/window.png || true
           hdiutil detach /Volumes/FolderSync || true
           shasum -a 256 out/FolderSync.dmg
