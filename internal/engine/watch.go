@@ -16,7 +16,7 @@ func (e *Engine) startFolder(ctx context.Context, state *folderState) {
 	if err := e.config.Shell.Prepare(state.config); err != nil {
 		e.logger.Warn("showing sync state in File Explorer failed; syncing without it", "folder", state.config.Name, "err", err)
 	}
-	go func() {
+	e.loops.Go(func() {
 		// Watch first, then scan: a change made between a scan and the start
 		// of watching would otherwise go unseen until the next full scan.
 		batches, err := watch.Watch(ctx, state.config.Path)
@@ -49,7 +49,7 @@ func (e *Engine) startFolder(ctx context.Context, state *folderState) {
 				e.checkPaths(state, batch.Paths)
 			}
 		}
-	}()
+	})
 }
 
 func (e *Engine) fullScan(state *folderState) {

@@ -125,7 +125,15 @@ type Engine struct {
 	changed chan string
 	saves   chan string
 	cloud   *cloudState
+
+	// loops are the engine's own goroutines (saving, sending, transfers,
+	// storage, each folder's watcher); Run waits for them after its context
+	// ends, so the last save is complete when Run returns.
+	loops sync.WaitGroup
 }
+
+// stopWithin bounds how long Run waits for its goroutines after its context ends.
+const stopWithin = 5 * time.Second
 
 // New prepares an engine; Attach gives it its room, Run starts it.
 func New(config Config) (*Engine, error) {
@@ -214,15 +222,27 @@ func (e *Engine) Run(ctx context.Context) error {
 	for _, state := range e.folderList() {
 		e.startFolder(ctx, state)
 	}
-	go e.broadcastLoop(ctx)
-	go e.saveLoop(ctx)
-	go e.transfers.run(ctx)
-	go e.cloudLoop(ctx)
+	e.loops.Go(func() { e.broadcastLoop(ctx) })
+	e.loops.Go(func() { e.saveLoop(ctx) })
+	e.loops.Go(func() { e.transfers.run(ctx) })
+	e.loops.Go(func() { e.cloudLoop(ctx) })
+	var err error
 	if e.room == nil {
 		<-ctx.Done()
-		return ctx.Err()
+		err = ctx.Err()
+	} else {
+		err = e.room.Run(ctx)
 	}
-	return e.room.Run(ctx)
+	if ctx.Err() != nil {
+		stopped := make(chan struct{})
+		go func() { e.loops.Wait(); close(stopped) }()
+		select {
+		case <-stopped:
+		case <-time.After(stopWithin):
+			e.logger.Warn("the sync did not finish stopping in time")
+		}
+	}
+	return err
 }
 
 // ---- the room's events ---------------------------------------------------
