@@ -20,12 +20,14 @@ const (
 )
 
 // Routes is what CheckRoutes found: the site (its HTTPS API), and each
-// relay route on its own (UDP, TCP 3478, TCP 80).
+// relay route on its own (UDP 3478, UDP 443, UDP 53, TCP 3478, TCP 80).
 type Routes struct {
-	Site      string `json:"site"`
-	RelayUDP  string `json:"relayUdp"`
-	RelayTCP  string `json:"relayTcp"`
-	RelayHTTP string `json:"relayHttp"`
+	Site        string `json:"site"`
+	RelayUDP    string `json:"relayUdp"`
+	RelayUDP443 string `json:"relayUdp443,omitempty"`
+	RelayUDP53  string `json:"relayUdp53,omitempty"`
+	RelayTCP    string `json:"relayTcp"`
+	RelayHTTP   string `json:"relayHttp"`
 }
 
 // CheckRoutes tries what a connection to the room can go through, as the
@@ -35,7 +37,7 @@ type Routes struct {
 // someone asks for it.
 func CheckRoutes(ctx context.Context, origin string) Routes {
 	origin = strings.TrimRight(origin, "/")
-	result := Routes{Site: RouteBlocked, RelayUDP: RouteUnavailable, RelayTCP: RouteUnavailable, RelayHTTP: RouteUnavailable}
+	result := Routes{Site: RouteBlocked, RelayUDP: RouteUnavailable, RelayUDP443: RouteUnavailable, RelayUDP53: RouteUnavailable, RelayTCP: RouteUnavailable, RelayHTTP: RouteUnavailable}
 	client := &http.Client{Timeout: 15 * time.Second}
 	if request, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+"/api/drop/ice", nil); err == nil {
 		if response, err := client.Do(request); err == nil {
@@ -65,9 +67,10 @@ func CheckRoutes(ctx context.Context, origin string) Routes {
 	}
 	_ = json.NewDecoder(response.Body).Decode(&body)
 	if response.StatusCode == http.StatusTooManyRequests && body.Error.Code == "relay_quota_exceeded" {
-		result.RelayUDP, result.RelayTCP, result.RelayHTTP = RouteQuota, RouteQuota, RouteQuota
+		result.RelayUDP, result.RelayUDP443, result.RelayUDP53, result.RelayTCP, result.RelayHTTP = RouteQuota, RouteQuota, RouteQuota, RouteQuota, RouteQuota
 		return result
 	}
+	body.IceServers = withPort53(body.IceServers)
 	var relay *webrtc.ICEServer
 	for index := range body.IceServers {
 		if body.IceServers[index].Username != "" {
@@ -90,7 +93,9 @@ func CheckRoutes(ctx context.Context, origin string) Routes {
 		url    string
 		result *string
 	}{
-		{pick(func(url string) bool { return strings.Contains(url, "transport=udp") }), &result.RelayUDP},
+		{pick(func(url string) bool { return strings.Contains(url, ":3478?transport=udp") }), &result.RelayUDP},
+		{pick(func(url string) bool { return strings.Contains(url, ":443?transport=udp") }), &result.RelayUDP443},
+		{pick(func(url string) bool { return strings.Contains(url, ":53?transport=udp") }), &result.RelayUDP53},
 		{pick(func(url string) bool { return strings.Contains(url, ":3478?transport=tcp") }), &result.RelayTCP},
 		{pick(func(url string) bool { return strings.Contains(url, ":80?transport=tcp") }), &result.RelayHTTP},
 	}

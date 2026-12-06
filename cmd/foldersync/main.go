@@ -34,7 +34,6 @@ import (
 	"streaming-cdn-sync/internal/explorer"
 	"streaming-cdn-sync/internal/netcheck"
 	"streaming-cdn-sync/internal/product"
-	"streaming-cdn-sync/internal/room"
 	"streaming-cdn-sync/internal/ui"
 	"streaming-cdn-sync/internal/update"
 	"streaming-cdn-sync/internal/win"
@@ -410,6 +409,9 @@ func runIcon(install win.Install, background, portable bool) {
 		if state.RelayLimit > 0 {
 			items = append(items, win.MenuItem{Title: relayLine(state), ShowBar: true, Bar: relayShare(state)})
 		}
+		if state.RelayQuota {
+			items = append(items, win.MenuItem{Title: app.RelayQuotaText, Disabled: true})
+		}
 		items = append(items, win.MenuItem{Title: "檢查網路連線…", Action: func() { go checkConnection(link) }})
 		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "開啟設定", Action: openSettings(-1)})
 		// Every synced folder, and where other computers' folders are kept.
@@ -494,6 +496,9 @@ func runIcon(install win.Install, background, portable bool) {
 			if state.RelayLimit > 0 {
 				tip += "\n今日中繼 " + bytesText(state.RelayUsed) + " / " + bytesText(state.RelayLimit)
 			}
+			if state.RelayQuota {
+				tip += "\n" + app.RelayQuotaText
+			}
 			tray.SetTooltip(tip)
 		}
 	}()
@@ -546,57 +551,7 @@ func checkConnection(link *backend) {
 		time.Sleep(500 * time.Millisecond)
 		state = link.State()
 	}
-	win.Message(product.Name+" 網路連線檢查", connectionReport(state.Network))
-}
-
-// connectionReport puts a full check into words.
-func connectionReport(network app.NetworkState) string {
-	routes := network.Routes
-	if routes == nil {
-		return "檢查沒有完成，請稍後再試一次。"
-	}
-	word := func(value string) string {
-		switch value {
-		case room.RouteOK:
-			return "可以"
-		case room.RouteQuota:
-			return "這個網路今天的額度已用完"
-		case room.RouteUnavailable:
-			return "暫時無法使用"
-		default:
-			return "被擋"
-		}
-	}
-	direct := "被擋"
-	switch network.Kind {
-	case netcheck.Direct:
-		direct = "可以"
-	case netcheck.Restricted:
-		direct = "受限（對方網路也受限時要經由中繼）"
-	}
-	relayOK := routes.RelayUDP == room.RouteOK || routes.RelayTCP == room.RouteOK || routes.RelayHTTP == room.RouteOK
-	var verdict string
-	switch {
-	case routes.Site != room.RouteOK:
-		verdict = "這台電腦連不到我們的網站，請確認網路連線，或這個網路是否封鎖了本站。"
-	case network.Kind == netcheck.Direct || network.Kind == netcheck.Restricted:
-		verdict = "這個網路可以直連。如果還是連不上，問題比較可能在房間裡的另一端。"
-	case relayOK:
-		verdict = "這個網路擋住了直連，但中繼可以用，應該能透過中繼連上房間。"
-	case routes.RelayUDP == room.RouteQuota:
-		verdict = "這個網路擋住了直連，而今天這個網路的中繼額度已經用完，明天會重置。"
-	default:
-		verdict = "這個網路只允許一般網頁連線，直連和目前的中繼方式都被擋住，所以連不上房間裡的其他成員。"
-	}
-	return strings.Join([]string{
-		"網站連線（HTTPS）：" + word(routes.Site),
-		"直連（UDP）：" + direct,
-		"中繼（UDP）：" + word(routes.RelayUDP),
-		"中繼（TCP 3478）：" + word(routes.RelayTCP),
-		"中繼（TCP 80）：" + word(routes.RelayHTTP),
-		"",
-		verdict,
-	}, "\n")
+	win.Message(product.Name+" 網路連線檢查", app.ConnectionReport(state.Network))
 }
 
 // connectionsLine counts the connected devices by how they are reached ("" with none).

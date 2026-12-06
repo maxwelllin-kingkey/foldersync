@@ -101,10 +101,11 @@ func (e *Engine) deleteLocal(folder *folderState, tombstone index.Entry) error {
 			if !e.unchangedOnDisk(folder, local) {
 				return nil
 			}
-			trash := filepath.Join(e.config.StateDir, "trash", folder.config.ID, time.Now().Format("20060102-150405"), filepath.FromSlash(local.Path))
+			trash := filepath.Join(trashRoot(folder.config.Path), time.Now().Format("20060102-150405"), filepath.FromSlash(local.Path))
 			if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 				return err
 			}
+			hide(trashRoot(folder.config.Path))
 			folder.index.SetBusy(local.Path, true)
 			err := moveToTrash(full, trash)
 			folder.index.SetBusy(local.Path, false)
@@ -119,9 +120,17 @@ func (e *Engine) deleteLocal(folder *folderState, tombstone index.Entry) error {
 	return nil
 }
 
-// moveToTrash moves a deleted file into this device's trash. The trash sits
-// with the app's data, often on another drive than the synced folder, where
-// a rename cannot go: the file is then copied (time kept) and removed.
+// TrashDir is the folder, inside each synced folder, that keeps files other
+// devices deleted (hidden; the scanner skips every ".drop-sync" name). On the
+// folder's own drive, so a deletion is a rename, never a copy that fills the
+// app's drive (owner, 2026-12-02). Before 0.6.7 it was StateDir	rash.
+const TrashDir = ".drop-sync-trash"
+
+func trashRoot(folder string) string { return filepath.Join(folder, TrashDir) }
+
+// moveToTrash moves a deleted file into the trash. A rename, unless the
+// trash is on another drive (as it was before 0.6.7, or a folder holding a
+// mount point): the file is then copied (time kept) and removed.
 func moveToTrash(full, trash string) error {
 	err := os.Rename(full, trash)
 	if err == nil || !errors.Is(err, errNotSameDevice) {

@@ -78,7 +78,7 @@ func (r *Runner) checkNetwork(ctx context.Context) {
 		cancelCheck()
 		routes, routesChecked = &found, time.Now().UnixMilli()
 		if r.logger != nil {
-			r.logger.Info("connection routes checked", "kind", string(result.Kind), "site", found.Site, "relayUdp", found.RelayUDP, "relayTcp", found.RelayTCP, "relayHttp", found.RelayHTTP)
+			r.logger.Info("connection routes checked", "kind", string(result.Kind), "site", found.Site, "relayUdp", found.RelayUDP, "relayUdp443", found.RelayUDP443, "relayUdp53", found.RelayUDP53, "relayTcp", found.RelayTCP, "relayHttp", found.RelayHTTP)
 		}
 	}
 	r.mu.Lock()

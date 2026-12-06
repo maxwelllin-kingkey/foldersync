@@ -69,6 +69,9 @@ type Room struct {
 	ctx       context.Context
 	relay     []webrtc.ICEServer
 	relayAt   time.Time
+	// relayQuotaAt: when the service last refused relay credentials because
+	// this network's allowance for the day was used up.
+	relayQuotaAt time.Time
 }
 
 // New makes a room member; Run joins.
@@ -301,6 +304,15 @@ func (r *Room) signal(to string, data signalData) {
 	}
 }
 
+// RelayQuotaUsed: the relay was refused today (UTC, as the service counts)
+// because this network's allowance is used up; a device that needs the
+// relay cannot connect until it starts again. Not a connection failure.
+func (r *Room) RelayQuotaUsed() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.relayQuotaAt.IsZero() && r.relayQuotaAt.UTC().Format("2006-01-02") == time.Now().UTC().Format("2006-01-02")
+}
+
 // relayServers fetches relay credentials, reused for 50 minutes (each lasts
 // an hour; a network gets a few a day).
 func (r *Room) relayServers() ([]webrtc.ICEServer, error) {
@@ -316,11 +328,17 @@ func (r *Room) relayServers() ([]webrtc.ICEServer, error) {
 		ctx = context.Background()
 	}
 	servers, err := iceServers(ctx, r.config.Origin, true)
+	if errors.Is(err, ErrRelayQuota) {
+		r.mu.Lock()
+		r.relayQuotaAt = time.Now()
+		r.mu.Unlock()
+	}
 	if err != nil {
 		return nil, err
 	}
 	r.mu.Lock()
 	r.relay, r.relayAt = servers, time.Now()
+	r.relayQuotaAt = time.Time{}
 	r.mu.Unlock()
 	return servers, nil
 }

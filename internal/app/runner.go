@@ -34,8 +34,11 @@ type Runner struct {
 	// network: what the network allows (network.go).
 	network      NetworkState
 	networkAgain bool
+	member       *room.Room
 	networkFull  bool
 	networkAsk   chan struct{}
+	// moving: the received folders moving to a new place (move.go).
+	moving *MoveState
 
 	// Version, UpdateStatus and BackgroundInstalled fill the state's fields (set before Start).
 	Version             string
@@ -57,6 +60,9 @@ func NewRunner(dir string, shell engine.Shell, logger *slog.Logger) (*Runner, er
 }
 
 // Config is a copy of the current settings.
+// Dir is the app's data folder (settings, indexes).
+func (r *Runner) Dir() string { return r.dir }
+
 func (r *Runner) Config() Config {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -113,6 +119,7 @@ func (r *Runner) startRoomLocked() {
 	member := room.New(room.Config{Origin: config.Origin, Room: config.Room, Name: config.DeviceName, Key: config.Key, Caps: engine.Caps(),
 		ForceRelay: os.Getenv("FOLDERSYNC_FORCE_RELAY") != ""}, sync, r.logger)
 	sync.Attach(member)
+	r.member = member
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	r.engine, r.cancel, r.done = sync, cancel, done
@@ -147,6 +154,9 @@ func (r *Runner) Stop() {
 func (r *Runner) Change(edit func(*Config) error) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.moving != nil && r.moving.Active {
+		return errMoving
+	}
 	next := r.config.clone()
 	if err := edit(next); err != nil {
 		return err
@@ -223,8 +233,10 @@ type State struct {
 	Web     string        `json:"web,omitempty"`
 	Shares  []ShareState  `json:"shares"`
 	Storage StorageView   `json:"storage"`
-	// AcceptRoot is where folders other computers share are kept.
-	AcceptRoot string `json:"acceptRoot"`
+	// AcceptRoot is where folders other computers share are kept; Moving, the
+	// move of the received ones to a new place (running, or how it ended).
+	AcceptRoot string     `json:"acceptRoot"`
+	Moving     *MoveState `json:"moving,omitempty"`
 	// Version is this program's; Update what the last check for a newer one found.
 	Version string       `json:"version"`
 	Update  UpdateStatus `json:"update"`
@@ -233,6 +245,9 @@ type State struct {
 	// RelayUsed / RelayLimit: today's relayed bytes on this device, and its allowance.
 	RelayUsed  int64 `json:"relayUsed"`
 	RelayLimit int64 `json:"relayLimit"`
+	// RelayQuota: the relay was refused today because this network's daily
+	// allowance of relay credentials is used up (not a connection failure).
+	RelayQuota bool `json:"relayQuota,omitempty"`
 	// Network: whether this network allows direct connections (netcheck).
 	Network NetworkState `json:"network"`
 	Device  string        `json:"device"`
@@ -250,10 +265,18 @@ func (r *Runner) State() State {
 	}
 	shares := r.sharesStateLocked(config, folders)
 	network := r.network
+	member := r.member
+	var moving *MoveState
+	if r.moving != nil {
+		copied := *r.moving
+		moving = &copied
+	}
 	r.mu.Unlock()
 	state := State{Running: sync != nil, Error: errText, Room: config.Room, Device: config.DeviceName, Folders: config.Folders, Shares: shares}
 	state.RelayUsed, state.RelayLimit = r.relay.Usage()
 	state.Network = network
+	state.Moving = moving
+	state.RelayQuota = member != nil && member.RelayQuotaUsed()
 	state.Storage = config.Storage.view()
 	state.AcceptRoot = config.AcceptRoot
 	state.Version = r.Version

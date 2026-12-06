@@ -128,3 +128,15 @@ func TestScanPaths(t *testing.T) {
 		t.Fatalf("directory removal %+v", result)
 	}
 }
+
+// The app's own names (trash, partial downloads) are never a synced path.
+func TestCleanPathRefusesAppNames(t *testing.T) {
+	for _, path := range []string{".drop-sync-trash/20261206-120000/a.txt", "sub/.drop-sync-trash/a.txt", ".drop-sync"} {
+		if _, err := CleanPath(path); err == nil {
+			t.Errorf("%q was accepted", path)
+		}
+	}
+	if _, err := CleanPath("sub/drop-sync.txt"); err != nil {
+		t.Errorf("an ordinary name was refused: %v", err)
+	}
+}

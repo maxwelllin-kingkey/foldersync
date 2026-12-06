@@ -39,7 +39,8 @@ var ErrBadPath = errors.New("index: path is not a plain relative path")
 // CleanPath checks a relative path from another device: "/"-separated, no
 // "..", no drive or root, no control or Windows-forbidden characters, no
 // reserved device names, no trailing dot or space in any part, at most 400
-// characters. Anything else could write outside the folder or not at all.
+// characters, no part named .drop-sync… (the app's own). Anything else could
+// write outside the folder or not at all.
 func CleanPath(value string) (string, error) {
 	if value == "" || len(value) > 400 || strings.HasPrefix(value, "/") || strings.Contains(value, "\\") {
 		return "", ErrBadPath
@@ -49,6 +50,11 @@ func CleanPath(value string) (string, error) {
 	}
 	for _, part := range strings.Split(value, "/") {
 		if part == "" || part == "." || part == ".." || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
+			return "", ErrBadPath
+		}
+		// The app's own names (the trash, partial downloads) are never synced,
+		// and another device may not write into them.
+		if strings.HasPrefix(part, ".drop-sync") {
 			return "", ErrBadPath
 		}
 		for _, r := range part {

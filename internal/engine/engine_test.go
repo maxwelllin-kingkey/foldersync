@@ -100,6 +100,15 @@ func TestTwoDevicesSync(t *testing.T) {
 		_, err := os.Stat(filepath.Join(copyDir, "sub", "big.bin"))
 		return os.IsNotExist(err) && sameFile(filepath.Join(shared, "new.txt"), filepath.Join(copyDir, "new.txt"))
 	})
+	// The deleted file waits in the trash inside the receiving folder (its own
+	// drive), and the trash itself is never synced.
+	if kept, _ := filepath.Glob(filepath.Join(copyDir, TrashDir, "*", "sub", "big.bin")); len(kept) != 1 {
+		t.Fatalf("the deleted file is not in the folder's trash: %v", kept)
+	}
+	time.Sleep(time.Second)
+	if _, err := os.Stat(filepath.Join(shared, TrashDir)); !os.IsNotExist(err) {
+		t.Fatalf("the trash was synced to the other device: %v", err)
+	}
 
 	// A rename: the content is already on the other side and is copied there, not sent again.
 	_ = os.Rename(filepath.Join(shared, "new.txt"), filepath.Join(shared, "renamed.txt"))

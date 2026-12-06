@@ -78,15 +78,16 @@ func (v *window) layout(width, height int) {
 		}
 
 	case TabFolders:
-		show(v.folderIntro, v.folders, v.addFolder, v.openFolder, v.removeFolder, v.acceptRoot)
+		show(v.folderIntro, v.folders, v.addFolder, v.openFolder, v.removeFolder, v.acceptRoot, v.moveAccept)
 		v.folderIntro.Move(x, y, cw, 36)
 		y += 42
-		buttons := bottom - 62
+		buttons := bottom - 82
 		v.folders.Move(x, y, cw, buttons-y-10)
 		v.addFolder.Move(x, buttons, 130, 30)
 		v.openFolder.Move(x+140, buttons, 140, 30)
 		v.removeFolder.Move(x+290, buttons, 110, 30)
-		v.acceptRoot.Move(x, buttons+40, cw, 20)
+		v.acceptRoot.Move(x, buttons+40, cw-130, 40)
+		v.moveAccept.Move(x+cw-120, buttons+42, 120, 30)
 
 	case TabShares:
 		show(v.shareIntro, v.shares, v.createShare, v.stopShare, v.shareGroup, v.linkLabel, v.link, v.copyLink,
@@ -151,11 +152,20 @@ func (v *window) layout(width, height int) {
 		v.storageNote.Move(x, y, cw, 40)
 
 	case TabDevices:
-		show(v.devicesNote, v.devices, v.relay)
+		show(v.devicesNote, v.devices, v.checkNet, v.routes, v.relay)
 		v.devicesNote.Move(x, y, cw, 36)
 		y += 42
-		v.devices.Move(x, y, cw, bottom-y-56)
-		v.relay.Move(x, bottom-44, cw, 40)
+		relayTop := bottom - 64
+		routesHeight := 64
+		if v.state.Network.Routes != nil {
+			routesHeight = 196 // nine lines and a verdict of two
+		}
+		routesTop := relayTop - 8 - routesHeight
+		checkTop := routesTop - 38
+		v.devices.Move(x, y, cw, max(60, checkTop-y-10))
+		v.checkNet.Move(x, checkTop, 150, 30)
+		v.routes.Move(x, routesTop, cw, routesHeight)
+		v.relay.Move(x, relayTop, cw, 60)
 	}
 	for _, page := range v.pages {
 		for _, c := range page {

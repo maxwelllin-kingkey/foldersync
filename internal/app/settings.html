@@ -32,6 +32,8 @@
   .item .actions { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; }
   .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--chip); color: var(--brand); margin-right: 6px; }
   .chip.warn { color: var(--warn); }
+  .chip.bad { color: var(--bad); }
+  .chip.idle { color: var(--muted); }
   .error { color: var(--bad); font-weight: 600; }
   .empty { color: var(--muted); font-size: 14px; }
   select { font: inherit; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 8px; }
@@ -112,10 +114,11 @@
   <section class="card">
     <h2>網路連線</h2>
     <p id="net-line"></p>
+    <p class="muted" id="net-quota" hidden>中繼：今天這個網路取得中繼的次數已用完。這不是連線故障，台灣時間早上 8 點重置；在那之前，需要經由中繼的成員連不上。</p>
     <div class="list" id="net-routes" hidden></div>
     <p id="net-verdict" hidden></p>
     <div class="row"><button id="net-check">檢查網路連線</button><span class="muted" id="net-when"></span></div>
-    <p class="muted">測試網站連線、直連，以及中繼的三種走法（UDP、TCP 3478、TCP 80）。連不上房間裡的其他成員時，用它找出是哪一種連線被這個網路擋住。</p>
+    <p class="muted">測試網站連線、直連，以及中繼的五種走法（UDP 3478、UDP 443、UDP 53、TCP 3478、TCP 80）。連不上房間裡的其他成員時，用它找出是哪一種連線被這個網路擋住。</p>
   </section>
 
   <section class="card">
@@ -263,6 +266,7 @@
     }
 
     renderNetwork(state.network || {});
+    $("net-quota").hidden = !state.relayQuota;
 
     const devices = $("devices");
     devices.replaceChildren();
@@ -276,7 +280,7 @@
   }
 
   // The network, and the last full connection check (the same five lines as connection-check.html).
-  const ROUTE_WORDS = { ok: "可以", blocked: "被擋", quota: "這個網路今天的額度已用完", unavailable: "暫時無法使用" };
+  const ROUTE_WORDS = { ok: "可以", blocked: "被擋", quota: "沒有測（今天次數已用完，不是被擋）", unavailable: "暫時無法使用" };
   const NET_LINES = { direct: "可以直接連線", restricted: "直連受限（對方網路也受限時會經由中繼）", blocked: "UDP 被封鎖，連線都會經由中繼", offline: "無法連上伺服器" };
   let netAsked = false;
   function renderNetwork(network) {
@@ -293,22 +297,26 @@
     const rows = [
       ["網站連線（HTTPS）", routes.site, routes.site === "ok"],
       ["直連（UDP）", network.kind === "direct" ? "ok" : network.kind === "restricted" ? "受限" : "blocked", directOK],
-      ["中繼（UDP）", routes.relayUdp, routes.relayUdp === "ok"],
+      ["中繼（UDP 3478）", routes.relayUdp, routes.relayUdp === "ok"],
+      ["中繼（UDP 443）", routes.relayUdp443, routes.relayUdp443 === "ok"],
+      ["中繼（UDP 53）", routes.relayUdp53, routes.relayUdp53 === "ok"],
       ["中繼（TCP 3478）", routes.relayTcp, routes.relayTcp === "ok"],
       ["中繼（TCP 80）", routes.relayHttp, routes.relayHttp === "ok"]
     ];
     $("net-routes").replaceChildren(...rows.map(([name, value, ok]) => {
       const item = el("div", "item");
       const box = el("div", "actions");
-      box.append(el("span", "chip" + (ok ? "" : " warn"), ROUTE_WORDS[value] || value || "—"));
+      // Blocked is red, "受限"/unavailable amber, and an untested route (the day's relay count used up) grey.
+      const tone = ok ? "" : value === "quota" ? " idle" : value === "blocked" ? " bad" : " warn";
+      box.append(el("span", "chip" + tone, ROUTE_WORDS[value] || value || "—"));
       item.append(el("div", "name", name), box);
       return item;
     }));
-    const relayOK = ["relayUdp", "relayTcp", "relayHttp"].some((key) => routes[key] === "ok");
+    const relayOK = ["relayUdp", "relayUdp443", "relayUdp53", "relayTcp", "relayHttp"].some((key) => routes[key] === "ok");
     $("net-verdict").textContent = routes.site !== "ok" ? "這台電腦連不到我們的網站，請確認網路連線，或這個網路是否封鎖了本站。"
       : directOK ? "這個網路可以直連。如果還是連不上，問題比較可能在房間裡的另一端。"
       : relayOK ? "這個網路擋住了直連，但中繼可以用，應該能透過中繼連上房間。"
-      : routes.relayUdp === "quota" ? "這個網路擋住了直連，而今天這個網路的中繼額度已經用完，明天會重置。"
+      : routes.relayUdp === "quota" ? "直連被擋，需要經由中繼；但今天這個網路取得中繼的次數已經用完，所以中繼沒有測。這不是網路故障，台灣時間早上 8 點重置後就能經由中繼連上。"
       : "這個網路只允許一般網頁連線，直連和目前的中繼方式都被擋住，所以連不上房間裡的其他成員。";
   }
   $("net-check").onclick = () => { netAsked = true; $("net-check").disabled = true; $("net-check").textContent = "檢查中…（約 20 秒）"; act("api/network/check", { full: true }); };

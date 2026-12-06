@@ -148,6 +148,8 @@ type Request struct {
 	Paths []string `json:"paths,omitempty"`
 	// api/network/check: also try the site and each relay route.
 	Full bool `json:"full,omitempty"`
+	// api/accept-root: move the folders already received too.
+	Move bool `json:"move,omitempty"`
 }
 
 var errUnknownAction = errors.New("unknown action")
@@ -178,6 +180,11 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 		return nil, s.runner.Change(func(c *Config) error { c.DeviceName = name; return nil })
 	case "api/folders/add":
 		return nil, s.addFolder(body.Paths)
+	case "api/accept-root":
+		if len(body.Paths) != 1 {
+			return nil, errors.New("請選一個資料夾")
+		}
+		return nil, s.runner.SetAcceptRoot(body.Paths[0], body.Move, s.desktop.Forget)
 	case "api/folders/remove":
 		return nil, s.removeFolder(body.ID)
 	case "api/folders/open":
@@ -291,7 +298,7 @@ func (s *Settings) addFolder(paths []string) error {
 		if s.desktop.PickFolder == nil {
 			return errors.New("這台電腦無法選擇資料夾")
 		}
-		picked, ok := s.desktop.PickFolder("選擇要分享的資料夾")
+		picked, ok := s.desktop.PickFolder("選擇要同步的資料夾")
 		if !ok {
 			return nil
 		}
@@ -301,11 +308,8 @@ func (s *Settings) addFolder(paths []string) error {
 	if err := checkShareable(path); err != nil {
 		return err
 	}
-	state := s.runner.State()
-	for _, folder := range state.Folders {
-		if overlaps(folder.Path, path) {
-			return errors.New("這個資料夾和已經在同步的「" + folder.Name + "」重疊")
-		}
+	if err := folderConflict(path, s.runner.Config(), s.runner.State().Folders, s.runner.Dir()); err != nil {
+		return err
 	}
 	return s.runner.Change(func(c *Config) error {
 		c.Folders = append(c.Folders, engine.FolderConfig{ID: NewFolderID(), Name: filepath.Base(path), Path: path})
@@ -340,22 +344,72 @@ func checkShareable(path string) error {
 	if err != nil || !info.IsDir() {
 		return errors.New("找不到這個資料夾")
 	}
-	if filepath.Dir(path) == path {
-		return errors.New("不能分享整個磁碟，請選一個資料夾")
+	real := realPath(path)
+	if filepath.Dir(path) == path || filepath.Dir(real) == real {
+		return errors.New("不能同步整個磁碟，請選一個資料夾")
 	}
 	for _, system := range []string{os.Getenv("SystemRoot"), os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramData"), os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA")} {
 		if system != "" && overlaps(system, path) {
-			return errors.New("系統資料夾不能分享")
+			return errors.New("系統資料夾不能同步")
 		}
 	}
-	if home, err := os.UserHomeDir(); err == nil && strings.EqualFold(filepath.Clean(home), path) {
-		return errors.New("不能分享整個使用者資料夾，請選裡面的一個資料夾")
+	if home, err := os.UserHomeDir(); err == nil && samePath(home, path) {
+		return errors.New("不能同步整個使用者資料夾，請選裡面的一個資料夾")
 	}
 	return nil
 }
 
-// overlaps: one path is the other or inside it.
+// folderConflict refuses a folder that would sync into itself, or that
+// another part of the app already writes to: one already syncing (or inside
+// it, or holding it), where other computers' folders are kept (they would
+// come back in again and again), another room's folder, or the app's data.
+func folderConflict(path string, config Config, syncing []engine.FolderConfig, appDir string) error {
+	for _, folder := range syncing {
+		if overlaps(folder.Path, path) {
+			return errors.New("這個資料夾和已經在同步的「" + folder.Name + "」重疊（同一個資料夾或在彼此裡面），會重複同步")
+		}
+	}
+	for _, folder := range config.Folders {
+		if overlaps(folder.Path, path) {
+			return errors.New("這個資料夾和已經在同步的「" + folder.Name + "」重疊（同一個資料夾或在彼此裡面），會重複同步")
+		}
+	}
+	if config.AcceptRoot != "" && overlaps(config.AcceptRoot, path) {
+		return errors.New("其他電腦同步過來的資料夾放在「" + config.AcceptRoot + "」：不能選它、它裡面或它的上層資料夾，否則收到的檔案會再被同步出去，一直循環")
+	}
+	for room, folders := range config.RoomFolders {
+		if room == config.Room {
+			continue
+		}
+		for _, folder := range folders {
+			if overlaps(folder.Path, path) {
+				return errors.New("這個資料夾和另一個房間（" + room + "）的同步資料夾「" + folder.Name + "」重疊，請選另一個資料夾")
+			}
+		}
+	}
+	if appDir != "" && overlaps(appDir, path) {
+		return errors.New("這是 App 自己的資料夾，不能同步")
+	}
+	return nil
+}
+
+// overlaps: one path is the other or inside it, by where they really are
+// (realPath: drive aliases, links and short names resolved).
 func overlaps(a, b string) bool {
-	a, b = strings.ToLower(filepath.Clean(a)), strings.ToLower(filepath.Clean(b))
-	return a == b || strings.HasPrefix(b, a+string(filepath.Separator)) || strings.HasPrefix(a, b+string(filepath.Separator))
+	return within(a, b) || within(b, a)
+}
+
+// within: inner is outer or inside it, by name or by where it really is.
+func within(outer, inner string) bool {
+	for _, pair := range [][2]string{{outer, inner}, {realPath(outer), realPath(inner)}} {
+		o, i := strings.ToLower(filepath.Clean(pair[0])), strings.ToLower(filepath.Clean(pair[1]))
+		if o == i || strings.HasPrefix(i, strings.TrimSuffix(o, string(filepath.Separator))+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+func samePath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b)) || strings.EqualFold(realPath(a), realPath(b))
 }

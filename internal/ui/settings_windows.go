@@ -75,7 +75,7 @@ type window struct {
 	copyWeb, openWeb, leaveRoom, summary, deviceHead *win.Control
 	nameLabel                                        *win.Control
 	// folders
-	folderIntro, folders, addFolder, openFolder, removeFolder, acceptRoot *win.Control
+	folderIntro, folders, addFolder, openFolder, removeFolder, acceptRoot, moveAccept *win.Control
 	// shares
 	shareIntro, shares, createShare, stopShare, shareGroup             *win.Control
 	linkLabel, link, copyLink, shareNameLabel, shareName, renameShare *win.Control
@@ -88,7 +88,8 @@ type window struct {
 	storageShare, saveStorage, cancelStorage, storageNote                  *win.Control
 	editingStorage                                                         bool
 	// devices
-	devices, relay, devicesNote *win.Control
+	devices, relay, devicesNote, checkNet, routes *win.Control
+	netAsked                                     bool
 	// the program
 	programHead, version, checkUpdate, background, enableBackground *win.Control
 
@@ -172,7 +173,8 @@ func (s *Settings) build() (*window, error) {
 		}
 	})
 	v.acceptRoot = w.Label("")
-	page(TabFolders, v.folderIntro, v.folders, v.addFolder, v.openFolder, v.removeFolder, v.acceptRoot)
+	v.moveAccept = w.Button("更改位置…", func() { v.changeAcceptRoot() })
+	page(TabFolders, v.folderIntro, v.folders, v.addFolder, v.openFolder, v.removeFolder, v.acceptRoot, v.moveAccept)
 
 	// ---- shares
 	v.shareIntro = w.Label("把同步資料夾裡的幾個檔案做成連結給別人：對方用瀏覽器打開就能下載，不需要安裝任何東西。可以設成唯讀，或讓對方上傳新版本。")
@@ -270,7 +272,14 @@ func (s *Settings) build() (*window, error) {
 	v.devicesNote = w.Label("房間裡現在連線的電腦和網頁。直接連線不受限制；經由中繼的連線有每日額度，設定雲端儲存空間後檔案改走儲存空間。")
 	v.devices = w.List([]string{"名稱", "連線方式"}, []int{3, 2})
 	v.relay = w.Label("")
-	page(TabDevices, v.devicesNote, v.devices, v.relay)
+	v.checkNet = w.Button("檢查網路連線", func() {
+		v.netAsked = true
+		v.checkNet.Enable(false)
+		v.checkNet.SetText("檢查中…（約 20 秒）")
+		v.run("api/network/check", app.Request{Full: true}, "")
+	})
+	v.routes = w.Label("")
+	page(TabDevices, v.devicesNote, v.devices, v.checkNet, v.routes, v.relay)
 
 	w.OnSize = v.layout
 	w.OnTimer = v.refresh
@@ -442,7 +451,8 @@ func (v *window) refresh() {
 	}
 	v.folders.SetRows(keys, rows)
 	v.enableFolderButtons()
-	v.acceptRoot.SetText("其他電腦同步過來的資料夾會放在 " + state.AcceptRoot)
+	v.acceptRoot.SetText(acceptRootText(state))
+	v.moveAccept.Enable(state.Moving == nil || !state.Moving.Active)
 
 	// the program
 	versionText := "版本 " + state.Version
@@ -540,7 +550,25 @@ func (v *window) refresh() {
 	}
 	v.devices.SetRows(keys, rows)
 	if state.RelayLimit > 0 {
-		v.relay.SetText(networkText(state) + fmt.Sprintf("今日經由中繼傳送 %s，每日額度 %s（台灣時間早上 8 點重新計算）。直接連線和雲端儲存空間不受限制。", size(state.RelayUsed), size(state.RelayLimit)))
+		text := networkText(state) + fmt.Sprintf("今日經由中繼傳送 %s，每日額度 %s（台灣時間早上 8 點重新計算）。直接連線和雲端儲存空間不受限制。", size(state.RelayUsed), size(state.RelayLimit))
+		if state.RelayQuota {
+			text += "\n" + app.RelayQuotaText
+		}
+		v.relay.SetText(text)
+	}
+	if !state.Network.Checking {
+		v.netAsked = false
+	}
+	v.checkNet.Enable(!v.netAsked)
+	if v.netAsked {
+		v.checkNet.SetText("檢查中…（約 20 秒）")
+	} else {
+		v.checkNet.SetText("檢查網路連線")
+	}
+	if state.Network.Routes != nil {
+		v.routes.SetText(app.ConnectionReport(state.Network) + "\n（" + time.UnixMilli(state.Network.RoutesChecked).Format("01-02 15:04") + " 檢查）")
+	} else {
+		v.routes.SetText("連不上房間裡的其他成員時，按「檢查網路連線」逐項測試網站、直連和各種中繼走法，找出被這個網路擋住的是哪一種。")
 	}
 	v.layout(v.lastWidth, v.lastHeight)
 }
@@ -613,4 +641,64 @@ func networkText(state app.State) string {
 	default:
 		return "正在檢測網路。"
 	}
+}
+
+// acceptRootText: where other computers' folders are kept, the space left
+// there, and a move to a new place while it runs (or how it ended).
+func acceptRootText(state app.State) string {
+	if moving := state.Moving; moving != nil && moving.Active {
+		return fmt.Sprintf("正在把收到的資料夾搬到 %s（%d / %d），搬完前暫停同步…", moving.To, moving.Done, moving.Total)
+	}
+	text := "其他電腦同步過來的資料夾會放在 " + state.AcceptRoot
+	if free, err := app.DiskFree(state.AcceptRoot); err == nil {
+		text += "，磁碟還剩 " + size(free)
+	}
+	if moving := state.Moving; moving != nil && moving.Error != "" {
+		text += "\n" + moving.Error
+	}
+	return text
+}
+
+// changeAcceptRoot picks a new place for other computers' folders and asks
+// whether the ones already here move along (with the space it takes).
+func (v *window) changeAcceptRoot() {
+	if v.busy {
+		return
+	}
+	state := v.state
+	go func() {
+		path, ok := win.PickFolder("選擇存放其他電腦同步過來的資料夾的位置")
+		if !ok {
+			return
+		}
+		received := app.ReceivedFolders(app.Config{Folders: state.Folders, AcceptRoot: state.AcceptRoot})
+		same := app.SameDrive(state.AcceptRoot, path)
+		var need int64
+		if !same {
+			for _, folder := range received {
+				need += app.FolderSize(folder.Path)
+			}
+		}
+		free, _ := app.DiskFree(path)
+		v.w.Post(func() {
+			move := false
+			if len(received) > 0 {
+				if !same && need > free {
+					if !v.w.Message(product.Name, fmt.Sprintf("新位置的磁碟只剩 %s，放不下已經收到的資料夾（%s）。\n\n要只讓之後收到的資料夾放到新位置嗎？已經收到的會留在原處繼續同步。", size(free), size(need)), true) {
+						return
+					}
+				} else {
+					question := fmt.Sprintf("之後收到的資料夾會放在：\n%s\n\n已經收到的 %d 個資料夾要一起搬過去嗎？", path, len(received))
+					if same {
+						question += "\n（同一顆磁碟，搬移只要一下子。）"
+					} else {
+						question += fmt.Sprintf("\n需要 %s，新位置的磁碟還剩 %s；搬完後原本的磁碟會空出這些空間。搬移期間暫停同步。", size(need), size(free))
+					}
+					question += "\n\n選「是」一起搬；選「否」已經收到的留在原處繼續同步。"
+					move = v.w.Message(product.Name, question, true)
+				}
+			}
+			v.run("api/accept-root", app.Request{Paths: []string{path}, Move: move}, "")
+		})
+	}()
 }

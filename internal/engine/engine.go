@@ -59,7 +59,7 @@ func (f *folderState) takes(entry index.Entry) bool {
 type Config struct {
 	DeviceID   string
 	DeviceName string
-	// StateDir keeps the indexes (and the trash of files deleted by other devices).
+	// StateDir keeps the indexes (the trash is in each folder, TrashDir).
 	StateDir string
 	Folders  []FolderConfig
 	// AcceptRoot: folders other devices share are synced under it. Empty:

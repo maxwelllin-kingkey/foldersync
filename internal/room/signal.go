@@ -108,6 +108,16 @@ func iceServers(ctx context.Context, origin string, relay bool) ([]webrtc.ICESer
 		return nil, err
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusTooManyRequests && relay {
+		var refused struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if json.NewDecoder(response.Body).Decode(&refused) == nil && refused.Error.Code == "relay_quota_exceeded" {
+			return nil, ErrRelayQuota
+		}
+	}
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("room: %s answered %d", path, response.StatusCode)
 	}
@@ -120,8 +130,34 @@ func iceServers(ctx context.Context, origin string, relay bool) ([]webrtc.ICESer
 	if len(body.IceServers) == 0 {
 		return nil, errors.New("room: no ICE servers")
 	}
-	return body.IceServers, nil
+	return withPort53(body.IceServers), nil
 }
+
+// withPort53 adds UDP 53 beside each UDP 3478 address (discovery and relay).
+// The relay answers there too, for networks that let UDP out only on the DNS
+// port; the service leaves it out of its list because browsers refuse port
+// 53, but this app is not a browser.
+func withPort53(servers []webrtc.ICEServer) []webrtc.ICEServer {
+	out := make([]webrtc.ICEServer, len(servers))
+	for index, server := range servers {
+		server.URLs = append([]string(nil), server.URLs...)
+		for _, url := range server.URLs {
+			switch {
+			case strings.HasPrefix(url, "stun:") && strings.HasSuffix(url, ":3478"):
+				server.URLs = append(server.URLs, strings.TrimSuffix(url, ":3478")+":53")
+			case strings.HasPrefix(url, "turn:") && strings.HasSuffix(url, ":3478?transport=udp"):
+				server.URLs = append(server.URLs, strings.TrimSuffix(url, ":3478?transport=udp")+":53?transport=udp")
+			}
+		}
+		out[index] = server
+	}
+	return out
+}
+
+// ErrRelayQuota: the service gave this network all the relay credentials it
+// gives one network in a day. Nothing is wrong with the connection; the
+// allowance starts again at midnight UTC.
+var ErrRelayQuota = errors.New("room: this network's relay allowance for today is used up")
 
 // DiscoveryServers lists the service's discovery (STUN) server URLs, for
 // checking what the network allows (netcheck).
