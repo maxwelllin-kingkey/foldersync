@@ -37,7 +37,7 @@ Windows と Go 1.26 が必要です：
 
 ## Mac と Linux
 
-Mac では FolderSync のページから `FolderSync-mac.zip` をダウンロードし（FolderSync.app、Apple シリコンと Intel 共通の 1 つのプログラム、`go run ./cmd/makemacapp` で作成）、アプリを開きます。自分で `~/Applications` にコピーされ、サインイン時に起動し、設定がブラウザーで開きます。Apple Developer ID で署名していないため、初回は macOS が確認を求めます（「システム設定」→「プライバシーとセキュリティ」→「このまま開く」）。下のコマンドは Mac でも使え、この確認は出ません。
+Mac では FolderSync のページから `FolderSync.dmg` をダウンロードし（FolderSync.app、Apple シリコンと Intel 共通の 1 つのプログラム、`cmd/makemacapp` + `installer/make-dmg.sh` で作成）、アプリを開きます。自分で `~/Applications` にコピーされ、サインイン時に起動し、設定がブラウザーで開きます。Apple Developer ID で署名していないため、初回は macOS が確認を求めます（「システム設定」→「プライバシーとセキュリティ」→「このまま開く」）。下のコマンドは Mac でも使え、この確認は出ません。
 
 Mac（macOS 12 以降）または 64 ビット Linux（Intel / ARM）では、ターミナルで次を実行します。スクリプトはこのパソコン用のプログラムをダウンロードし、公開しているバージョン一覧とサイズ・SHA-256 を照合して、あなたのアカウントにだけインストールします（管理者パスワード不要）。Linux は `~/.local/share/FolderSync`（コマンドは `foldersync`）、Mac は `~/Applications/FolderSync.app` です。バックグラウンドのプログラムが同期と自動更新を行い、サインイン時に起動し、設定はブラウザーで開きます。フォルダーは完全なコピーです（エクスプローラーの同期状態アイコンはありません）。削除は `foldersync --uninstall`（Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`）で、同期したフォルダーは残ります。
 

@@ -37,7 +37,7 @@ Windows와 Go 1.26이 필요합니다:
 
 ## Mac과 Linux
 
-Mac에서는 FolderSync 페이지에서 `FolderSync-mac.zip`을 내려받아(FolderSync.app, Apple 실리콘과 Intel 공용 프로그램 하나, `go run ./cmd/makemacapp`으로 생성) 앱을 여세요. 스스로 `~/Applications`에 복사되고, 로그인할 때 시작되며, 설정이 브라우저에서 열립니다. Apple Developer ID로 서명하지 않았기 때문에 처음에는 macOS가 확인을 요청합니다(「시스템 설정」→「개인정보 보호 및 보안」→「확인 없이 열기」). 아래 명령은 Mac에서도 동작하며 이 확인이 나오지 않습니다.
+Mac에서는 FolderSync 페이지에서 `FolderSync.dmg`를 내려받아(FolderSync.app, Apple 실리콘과 Intel 공용 프로그램 하나, `cmd/makemacapp` + `installer/make-dmg.sh`으로 생성) 앱을 여세요. 스스로 `~/Applications`에 복사되고, 로그인할 때 시작되며, 설정이 브라우저에서 열립니다. Apple Developer ID로 서명하지 않았기 때문에 처음에는 macOS가 확인을 요청합니다(「시스템 설정」→「개인정보 보호 및 보안」→「확인 없이 열기」). 아래 명령은 Mac에서도 동작하며 이 확인이 나오지 않습니다.
 
 Mac(macOS 12 이상) 또는 64비트 Linux(Intel/ARM)에서는 터미널에서 다음을 실행하세요. 스크립트가 이 컴퓨터용 프로그램을 내려받아 공개된 버전 목록과 크기·SHA-256을 대조한 뒤 내 계정에만 설치합니다(관리자 암호 불필요). Linux는 `~/.local/share/FolderSync`(명령은 `foldersync`), Mac은 `~/Applications/FolderSync.app`입니다. 백그라운드 프로그램이 동기화와 자동 업데이트를 맡고, 로그인할 때 시작되며, 설정은 브라우저에서 열립니다. 폴더는 전체 사본입니다(파일 탐색기 동기화 상태 아이콘 없음). 제거는 `foldersync --uninstall`(Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`)이며, 동기화한 폴더는 남습니다.
 

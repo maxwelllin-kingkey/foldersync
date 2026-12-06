@@ -16,7 +16,7 @@ import (
 	"streaming-cdn-sync/internal/update"
 )
 
-// The Mac: the app is FolderSync.app (downloaded as a zip, or put in
+// The Mac: the app is FolderSync.app (from the disk image, or put in
 // ~/Applications by the install command); it starts at sign-in from a
 // LaunchAgent, which opens it in the background.
 

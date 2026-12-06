@@ -36,7 +36,7 @@
 
 ## Mac 與 Linux
 
-Mac 從 FolderSync 頁面下載 `FolderSync-mac.zip`（FolderSync.app，Apple 晶片與 Intel 共用一個程式，由 `go run ./cmd/makemacapp` 產生），打開 App 即可：它會自己複製到 `~/Applications`、登入時啟動，並在瀏覽器打開設定頁。App 沒有用 Apple Developer ID 簽章，第一次打開時 macOS 會要求確認（「系統設定」→「隱私權與安全性」→「強制打開」）。下面的指令在 Mac 上也能用，而且不會出現這個確認。
+Mac 從 FolderSync 頁面下載 `FolderSync.dmg`（FolderSync.app，Apple 晶片與 Intel 共用一個程式，由 `cmd/makemacapp` + `installer/make-dmg.sh` 產生），打開 App 即可：它會自己複製到 `~/Applications`、登入時啟動，並在瀏覽器打開設定頁。App 沒有用 Apple Developer ID 簽章，第一次打開時 macOS 會要求確認（「系統設定」→「隱私權與安全性」→「強制打開」）。下面的指令在 Mac 上也能用，而且不會出現這個確認。
 
 Mac（macOS 12 以上）或 64 位元 Linux（Intel／ARM）在終端機執行下面這行。腳本會下載適合這台電腦的程式，用公布的版本清單核對大小與 SHA-256，只安裝到您的帳號（不需要系統管理員密碼）：Linux 裝在 `~/.local/share/FolderSync`，指令是 `foldersync`；Mac 裝成 `~/Applications/FolderSync.app`。背景程式負責同步與自動更新、登入時啟動，設定頁在瀏覽器開啟。資料夾是完整副本（沒有檔案總管的同步狀態圖示）。移除：`foldersync --uninstall`（Mac：`~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`），同步的資料夾會保留。
 
