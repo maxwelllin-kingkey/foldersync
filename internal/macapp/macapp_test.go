@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"debug/macho"
 	"encoding/binary"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -160,5 +161,19 @@ func TestOpenedFromDownloadsTheAppMovesToApplications(t *testing.T) {
 	entries, _ := os.ReadDir(filepath.Join(home, "Applications"))
 	if len(entries) != 1 {
 		t.Fatalf("left behind in Applications: %v", entries)
+	}
+}
+
+func TestBackgroundFitsTheWindow(t *testing.T) {
+	picture, err := png.Decode(bytes.NewReader(Background()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bounds := picture.Bounds(); bounds.Dx() != WindowWidth || bounds.Dy() != WindowHeight {
+		t.Fatalf("size %v", bounds)
+	}
+	ink := func(x, y int) bool { r, _, _, _ := picture.At(x, y).RGBA(); return r>>8 < 0x80 }
+	if !ink((AppX+ApplicationsX)/2, IconY) || ink(AppX, IconY) || ink(ApplicationsX, IconY) || ink(10, 10) {
+		t.Fatal("the arrow is not between the two icons")
 	}
 }

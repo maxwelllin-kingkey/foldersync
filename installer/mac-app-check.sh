@@ -4,20 +4,27 @@
 # opened from the Downloads folder, the app copies itself into
 # ~/Applications, starts at sign-in from there, and its background program
 # runs from there. Everything happens in a home folder of its own.
+#
+#   sh installer/mac-app-check.sh                 (the app built from this source)
+#   sh installer/mac-app-check.sh <FolderSync.app> (that app, opened where it is,
+#                                                   e.g. in the mounted disk image)
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
-cd "$root"
-for arch in arm64 amd64; do
-  CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=0.0.1" -o "$work/FolderSync-$arch" ./cmd/foldersync
-done
-go run ./cmd/makeicon "$work/FolderSync.icns"
-go run ./cmd/makemacapp "$work/FolderSync-mac.zip" 0.0.1 "$work/FolderSync.icns" "$work/FolderSync-arm64" "$work/FolderSync-amd64"
-
 home="$work/home"
 mkdir -p "$home/Downloads"
-ditto -x -k "$work/FolderSync-mac.zip" "$home/Downloads"
-downloaded="$home/Downloads/FolderSync.app"
+if [ $# -gt 0 ]; then
+  downloaded="$1"
+else
+  cd "$root"
+  for arch in arm64 amd64; do
+    CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=0.0.1" -o "$work/FolderSync-$arch" ./cmd/foldersync
+  done
+  go run ./cmd/makeicon "$work/FolderSync.icns"
+  go run ./cmd/makemacapp "$work/FolderSync-mac.zip" 0.0.1 "$work/FolderSync.icns" "$work/FolderSync-arm64" "$work/FolderSync-amd64"
+  ditto -x -k "$work/FolderSync-mac.zip" "$home/Downloads"
+  downloaded="$home/Downloads/FolderSync.app"
+fi
 archs="$(lipo -archs "$downloaded/Contents/MacOS/FolderSync")"
 echo "processors: $archs"
 case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "not both processors" >&2; exit 1 ;; esac

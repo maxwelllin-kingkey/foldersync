@@ -1,0 +1,50 @@
+name: Mac installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_url:
+        description: The Mac app the website offers
+        default: https://streaming-cdn.ewin888.com/downloads/FolderSync-mac.zip
+      sha256:
+        description: Its SHA-256
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: The app
+        env:
+          ZIP_URL: ${{ inputs.zip_url }}
+          ZIP_SHA256: ${{ inputs.sha256 }}
+        run: |
+          curl -fsSL "$ZIP_URL" -o FolderSync-mac.zip
+          echo "$ZIP_SHA256  FolderSync-mac.zip" | shasum -a 256 -c
+      - name: The installer
+        run: |
+          mkdir -p out
+          sh installer/make-dmg.sh FolderSync-mac.zip out/FolderSync.dmg
+      - name: Opened, as a person would
+        run: |
+          hdiutil attach -nobrowse -readonly out/FolderSync.dmg
+          test -L /Volumes/FolderSync/Applications
+          test "$(readlink /Volumes/FolderSync/Applications)" = /Applications
+          sh installer/mac-app-check.sh /Volumes/FolderSync/FolderSync.app
+          hdiutil detach /Volumes/FolderSync
+          hdiutil attach out/FolderSync.dmg
+          sleep 4
+          screencapture -x out/window.png || true
+          hdiutil detach /Volumes/FolderSync || true
+          shasum -a 256 out/FolderSync.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FolderSync-dmg
+          path: out

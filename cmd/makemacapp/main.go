@@ -2,6 +2,7 @@
 // holding one program for Apple silicon and Intel Macs (internal/macapp).
 //
 //	go run ./cmd/makemacapp <out.zip> <version> <icon.icns> <program>...
+//	go run ./cmd/makemacapp --background <out.png>   (the disk image window's picture)
 package main
 
 import (
@@ -12,6 +13,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--background" {
+		if err := os.WriteFile(os.Args[2], macapp.Background(), 0o644); err != nil {
+			fmt.Println("makemacapp:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) < 5 {
 		fmt.Println("usage: makemacapp <out.zip> <version> <icon.icns> <program>...")
 		os.Exit(2)

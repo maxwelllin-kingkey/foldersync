@@ -11,6 +11,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"io/fs"
 	"os"
@@ -229,4 +232,52 @@ func copyFile(source, target string, mode fs.FileMode) error {
 		return err
 	}
 	return out.Close()
+}
+
+// The disk image's window (FolderSync.dmg, installer/make-dmg.sh): the app
+// on the left, Applications on the right, an arrow from one to the other.
+const (
+	WindowWidth, WindowHeight  = 640, 400
+	AppX, ApplicationsX, IconY = 170, 470, 190
+)
+
+// Background is the disk image window's picture (PNG): a pale ground and
+// an arrow from where the app sits to the Applications folder.
+func Background() []byte {
+	const sub = 4 // samples per pixel side, for smooth edges
+	ground := color.RGBA{0xf4, 0xf7, 0xf7, 0xff}
+	ink := color.RGBA{0x16, 0x7e, 0x72, 0xff}
+	left, right := float64(AppX+90), float64(ApplicationsX-90)
+	head := 34.0
+	inArrow := func(x, y float64) bool {
+		dy := y - IconY
+		if x >= left && x <= right-head && dy >= -5 && dy <= 5 {
+			return true
+		}
+		// The head: a triangle from (right-head, ±22) to (right, 0).
+		if x >= right-head && x <= right {
+			half := 22 * (right - x) / head
+			return dy >= -half && dy <= half
+		}
+		return false
+	}
+	picture := image.NewRGBA(image.Rect(0, 0, WindowWidth, WindowHeight))
+	for py := 0; py < WindowHeight; py++ {
+		for px := 0; px < WindowWidth; px++ {
+			covered := 0
+			for sy := 0; sy < sub; sy++ {
+				for sx := 0; sx < sub; sx++ {
+					if inArrow(float64(px)+(float64(sx)+0.5)/sub, float64(py)+(float64(sy)+0.5)/sub) {
+						covered++
+					}
+				}
+			}
+			share := float64(covered) / (sub * sub)
+			mix := func(a, b uint8) uint8 { return uint8(float64(a)*(1-share) + float64(b)*share + 0.5) }
+			picture.SetRGBA(px, py, color.RGBA{mix(ground.R, ink.R), mix(ground.G, ink.G), mix(ground.B, ink.B), 0xff})
+		}
+	}
+	var out bytes.Buffer
+	_ = png.Encode(&out, picture)
+	return out.Bytes()
 }
