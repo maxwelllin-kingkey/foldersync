@@ -30,7 +30,16 @@ func start(t *testing.T, ctx context.Context, origin, id string, folders []engin
 	member := room.New(room.Config{Origin: origin, Room: "testroom01", Name: id, Key: id + "-key-0123456789", Caps: engine.Caps(),
 		ICEServers: []webrtc.ICEServer{}, NoRelay: true, LoopbackOnly: true}, sync, nil)
 	sync.Attach(member)
-	go func() { _ = sync.Run(ctx) }()
+	// Stopped before the test's folders are removed (cleanups run last first).
+	stopped := make(chan struct{})
+	go func() { _ = sync.Run(ctx); close(stopped) }()
+	t.Cleanup(func() {
+		select {
+		case <-stopped:
+		case <-time.After(10 * time.Second):
+			t.Error("the device did not stop")
+		}
+	})
 }
 
 func eventually(t *testing.T, what string, check func() bool) {

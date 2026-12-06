@@ -46,7 +46,7 @@ func TestStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = laptop.Run(ctx) }()
+	run(t, ctx, laptop)
 
 	eventually(t, "the folder is in storage", 20*time.Second, func() bool {
 		a, okA := store.Object("sync/Docs/a.txt")
@@ -110,7 +110,7 @@ func startWith(t *testing.T, ctx context.Context, origin, id string, folders []F
 	member := room.New(room.Config{Origin: origin, Room: "testroom01", Name: id, Key: id + "-key-0123456789abcdef", Caps: Caps(),
 		ICEServers: []webrtc.ICEServer{}, NoRelay: true, LoopbackOnly: true, AssumeRelayed: true}, engine, nil)
 	engine.Attach(member)
-	go func() { _ = engine.Run(ctx) }()
+	run(t, ctx, engine)
 	return engine
 }
 
