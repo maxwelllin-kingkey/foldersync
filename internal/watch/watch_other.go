@@ -1,23 +1,11 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package watch
 
-import (
-	"context"
-	"errors"
-	"time"
-)
+import "context"
 
-// Batch is what changed since the last one (see watch_windows.go).
-type Batch struct {
-	Paths  []string
-	Rescan bool
-}
-
-// Quiet is how long notifications are gathered before a batch goes out.
-const Quiet = 150 * time.Millisecond
-
-// Watch is Windows only for now; elsewhere the engine scans on a timer.
-func Watch(context.Context, string) (<-chan Batch, error) {
-	return nil, errors.New("watch: not supported on this system")
+// Watch watches root until ctx ends, sending batches on the returned channel:
+// here (the Mac) by comparing the folder's files now and then (poll.go).
+func Watch(ctx context.Context, root string) (<-chan Batch, error) {
+	return poll(ctx, root)
 }

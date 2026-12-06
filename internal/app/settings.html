@@ -80,7 +80,7 @@
     <h2>同步中的資料夾</h2>
     <div class="list" id="folders"></div>
     <div class="row"><button class="primary" id="add-folder">新增同步資料夾</button></div>
-    <p class="muted" id="accept-root"></p>
+    <div class="row"><p class="muted" id="accept-root" style="flex:1;margin:0"></p><button id="accept-move">更改位置…</button></div>
   </section>
 
   <section class="card">
@@ -119,6 +119,14 @@
     <p id="net-verdict" hidden></p>
     <div class="row"><button id="net-check">檢查網路連線</button><span class="muted" id="net-when"></span></div>
     <p class="muted">測試網站連線、直連，以及中繼的五種走法（UDP 3478、UDP 443、UDP 53、TCP 3478、TCP 80）。連不上房間裡的其他成員時，用它找出是哪一種連線被這個網路擋住。</p>
+  </section>
+
+  <section class="card">
+    <h2>程式</h2>
+    <p id="version"></p>
+    <div class="row"><button id="update-check">立即檢查更新</button><span class="muted" id="update-note"></span></div>
+    <p class="muted" id="startup"></p>
+    <label style="display:flex;gap:8px;align-items:center"><input id="error-reports" type="checkbox" style="height:auto;flex:none"> 出錯或停止運作時自動回報給我們（不含檔名、路徑、房間代碼與電腦名稱）</label>
   </section>
 
   <section class="card">
@@ -182,7 +190,7 @@
         files.append(row);
       }
       const actions = el("div", "row");
-      const add = el("button", "link", "加入檔案"); add.onclick = () => act("api/shares/add", { id: share.id });
+      const add = el("button", "link", "加入檔案"); add.onclick = () => picked("api/shares/add", { id: share.id }, "要加入的檔案的完整路徑");
       const rename = el("button", "link", "更名"); rename.onclick = () => { const name = prompt("分享連結的名稱", share.name); if (name) act("api/shares/update", { id: share.id, name, days: -1 }); };
       const stop = el("button", "link danger", "停止分享");
       stop.onclick = () => { if (stop.dataset.armed) act("api/shares/remove", { id: share.id }); else { stop.dataset.armed = "1"; stop.textContent = "再按一次確認（連結會失效）"; } };
@@ -224,7 +232,14 @@
     $("room-code").textContent = state.room || "";
     $("web-link").textContent = state.web || "";
     $("web-link").href = state.web || "#";
-    $("accept-root").textContent = "其他電腦同步過來的資料夾會放在 " + data.acceptRoot;
+    const moving = state.moving;
+    $("accept-root").textContent = moving && moving.active ? "正在把收到的資料夾搬到 " + moving.to + "（" + moving.done + " / " + moving.total + "），搬完前暫停同步…"
+      : "其他電腦同步過來的資料夾會放在 " + data.acceptRoot + (moving && moving.error ? "。" + moving.error : "");
+    $("accept-move").disabled = Boolean(moving && moving.active);
+    const update = state.update || {};
+    $("version").textContent = "版本 " + (state.version || "") + (update.state === "off" ? "，這個版本不會自動更新。" : "。官網發布新版本時會自動下載並更新" + (update.checked ? "（" + new Date(update.checked).toLocaleString() + " 檢查）" : "") + "。");
+    $("startup").textContent = state.background ? "登入後自動在背景執行。" : "還沒有設定登入後自動執行（重新開啟 FolderSync 一次就會設定）。";
+    if (document.activeElement !== $("error-reports")) $("error-reports").checked = Boolean(state.errorReports);
     if (state.error) showError(new Error(state.error));
 
     const pending = {};
@@ -325,8 +340,28 @@
   $("join").onclick = () => act("api/room", { room: $("room-input").value });
   $("room-input").onkeydown = (event) => { if (event.key === "Enter") $("join").click(); };
   $("leave").onclick = () => { if ($("leave").dataset.armed) act("api/leave", {}); else { $("leave").dataset.armed = "1"; $("leave").textContent = "再按一次確認離開（資料夾會保留）"; } };
-  $("add-folder").onclick = () => act("api/folders/add", {});
-  $("add-share").onclick = () => act("api/shares/create", {});
+  // Where this computer has no folder or file picker (some Linux desktops), the path is typed in.
+  async function picked(path, body, ask) {
+    try { const data = await call(path, body); render(data); showError(null); return true; }
+    catch (error) {
+      if (!/無法選擇/.test(error.message)) { showError(error); return false; }
+      const typed = prompt(ask);
+      if (!typed) return false;
+      return act(path, Object.assign({}, body, { paths: typed.split("\n").map((line) => line.trim()).filter(Boolean) }));
+    }
+  }
+  $("add-folder").onclick = () => picked("api/folders/add", {}, "要同步的資料夾的完整路徑");
+  $("add-share").onclick = () => picked("api/shares/create", {}, "要分享的檔案的完整路徑");
+  $("accept-move").onclick = () => {
+    const move = confirm("已經收到的資料夾要一起搬到新位置嗎？\n\n確定：一起搬過去（搬移期間暫停同步）\n取消：留在原處，之後收到的才放新位置");
+    picked("api/accept-root", { move }, "收到的資料夾要放的位置（完整路徑）");
+  };
+  $("update-check").onclick = async () => {
+    $("update-note").textContent = "檢查中…";
+    try { const data = await call("api/update/check", {}); render(data); $("update-note").textContent = data.warning || ""; }
+    catch (error) { $("update-note").textContent = error.message; }
+  };
+  $("error-reports").onchange = () => act("api/error-reports", { on: $("error-reports").checked });
   function fillStorage(storage) {
     $("st-endpoint").value = storage.endpoint || ""; $("st-region").value = storage.region || ""; $("st-bucket").value = storage.bucket || "";
     $("st-prefix").value = storage.prefix || ""; $("st-access").value = ""; $("st-secret").value = ""; $("st-share").checked = storage.share !== false;

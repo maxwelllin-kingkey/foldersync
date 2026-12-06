@@ -15,6 +15,7 @@ import (
 	"streaming-cdn-sync/internal/bucket"
 	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/product"
+	"streaming-cdn-sync/internal/report"
 )
 
 //go:embed settings.html
@@ -150,6 +151,8 @@ type Request struct {
 	Full bool `json:"full,omitempty"`
 	// api/accept-root: move the folders already received too.
 	Move bool `json:"move,omitempty"`
+	// api/error-reports: send what goes wrong (true) or not.
+	On bool `json:"on,omitempty"`
 }
 
 var errUnknownAction = errors.New("unknown action")
@@ -181,6 +184,18 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 	case "api/folders/add":
 		return nil, s.addFolder(body.Paths)
 	case "api/accept-root":
+		// The settings window picks the place itself; the settings page (Mac,
+		// Linux) asks the background program to show its picker.
+		if len(body.Paths) == 0 {
+			if s.desktop.PickFolder == nil {
+				return nil, errors.New("這台電腦無法選擇資料夾")
+			}
+			picked, ok := s.desktop.PickFolder("選擇收到的資料夾要放的位置")
+			if !ok {
+				return nil, nil
+			}
+			body.Paths = []string{picked}
+		}
 		if len(body.Paths) != 1 {
 			return nil, errors.New("請選一個資料夾")
 		}
@@ -205,6 +220,8 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 		return nil, s.createShare(body.Paths)
 	case "api/shares/add":
 		return nil, s.addToShare(body.ID, body.Paths)
+	case "api/error-reports":
+		return nil, report.SetOff(s.runner.Dir(), !body.On)
 	case "api/update/check":
 		if s.CheckUpdate != nil {
 			return s.CheckUpdate()
@@ -348,7 +365,7 @@ func checkShareable(path string) error {
 	if filepath.Dir(path) == path || filepath.Dir(real) == real {
 		return errors.New("不能同步整個磁碟，請選一個資料夾")
 	}
-	for _, system := range []string{os.Getenv("SystemRoot"), os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramData"), os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA")} {
+	for _, system := range systemFolders() {
 		if system != "" && overlaps(system, path) {
 			return errors.New("系統資料夾不能同步")
 		}

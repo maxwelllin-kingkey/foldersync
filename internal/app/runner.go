@@ -11,6 +11,7 @@ import (
 
 	"streaming-cdn-sync/internal/bucket"
 	"streaming-cdn-sync/internal/engine"
+	"streaming-cdn-sync/internal/report"
 	"streaming-cdn-sync/internal/room"
 )
 
@@ -28,9 +29,9 @@ type Runner struct {
 	done   chan struct{}
 	err    string
 	// shares: the share links running now, by code.
-	shares  map[string]*shareRun
-	relay   *engine.RelayMeter
-	cloud   *bucket.Client
+	shares map[string]*shareRun
+	relay  *engine.RelayMeter
+	cloud  *bucket.Client
 	// network: what the network allows (network.go).
 	network      NetworkState
 	networkAgain bool
@@ -44,7 +45,7 @@ type Runner struct {
 	Version             string
 	UpdateStatus        func() UpdateStatus
 	BackgroundInstalled func() bool
-	started bool
+	started             bool
 }
 
 // NewRunner loads the settings in dir.
@@ -227,12 +228,12 @@ func (r *Runner) adoptOffer(data []byte) {
 
 // State is what the tray and the settings page show.
 type State struct {
-	Running bool          `json:"running"`
-	Error   string        `json:"error,omitempty"`
-	Room    string        `json:"room"`
-	Web     string        `json:"web,omitempty"`
-	Shares  []ShareState  `json:"shares"`
-	Storage StorageView   `json:"storage"`
+	Running bool         `json:"running"`
+	Error   string       `json:"error,omitempty"`
+	Room    string       `json:"room"`
+	Web     string       `json:"web,omitempty"`
+	Shares  []ShareState `json:"shares"`
+	Storage StorageView  `json:"storage"`
 	// AcceptRoot is where folders other computers share are kept; Moving, the
 	// move of the received ones to a new place (running, or how it ended).
 	AcceptRoot string     `json:"acceptRoot"`
@@ -242,6 +243,8 @@ type State struct {
 	Update  UpdateStatus `json:"update"`
 	// Background: the startup task is installed (it runs before anyone signs in).
 	Background bool `json:"background"`
+	// ErrorReports: what goes wrong is sent to the website (turned off by a marker; see package report).
+	ErrorReports bool `json:"errorReports"`
 	// RelayUsed / RelayLimit: today's relayed bytes on this device, and its allowance.
 	RelayUsed  int64 `json:"relayUsed"`
 	RelayLimit int64 `json:"relayLimit"`
@@ -249,9 +252,9 @@ type State struct {
 	// allowance of relay credentials is used up (not a connection failure).
 	RelayQuota bool `json:"relayQuota,omitempty"`
 	// Network: whether this network allows direct connections (netcheck).
-	Network NetworkState `json:"network"`
-	Device  string        `json:"device"`
-	Sync    engine.Status `json:"sync"`
+	Network NetworkState          `json:"network"`
+	Device  string                `json:"device"`
+	Sync    engine.Status         `json:"sync"`
 	Folders []engine.FolderConfig `json:"folders"`
 }
 
@@ -279,6 +282,7 @@ func (r *Runner) State() State {
 	state.RelayQuota = member != nil && member.RelayQuotaUsed()
 	state.Storage = config.Storage.view()
 	state.AcceptRoot = config.AcceptRoot
+	state.ErrorReports = !report.Off(r.dir)
 	state.Version = r.Version
 	if r.UpdateStatus != nil {
 		state.Update = r.UpdateStatus()

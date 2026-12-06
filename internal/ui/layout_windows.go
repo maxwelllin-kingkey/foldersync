@@ -64,18 +64,21 @@ func (v *window) layout(width, height int) {
 			y += 46
 		}
 		v.summary.Move(x, y, cw, 40)
-		y += 52
+		y += 44
 		show(v.programHead, v.version, v.checkUpdate, v.background)
 		v.programHead.Move(x, y, cw, 24)
 		y += 32
 		v.version.Move(x, y+5, cw-150, 40)
 		v.checkUpdate.Move(x+cw-140, y, 140, 30)
-		y += 46
+		y += 40
 		v.background.Move(x, y+5, cw-210, 40)
 		if !v.state.Background {
 			show(v.enableBackground)
 			v.enableBackground.Move(x+cw-200, y, 200, 30)
 		}
+		y += 40
+		show(v.errorReports)
+		v.errorReports.Move(x, y, cw, 24)
 
 	case TabFolders:
 		show(v.folderIntro, v.folders, v.addFolder, v.openFolder, v.removeFolder, v.acceptRoot, v.moveAccept)

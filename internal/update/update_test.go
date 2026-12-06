@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -27,7 +28,7 @@ func TestNewer(t *testing.T) {
 func serve(t *testing.T, version string, program []byte, sum string) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/downloads/foldersync-manifest.json":
+		case "/downloads/" + ManifestFor(runtime.GOOS, runtime.GOARCH):
 			_ = json.NewEncoder(w).Encode(Manifest{Version: version, File: "FolderSync.exe", Size: int64(len(program)), SHA256: sum})
 		case "/downloads/FolderSync.exe":
 			_, _ = w.Write(program)

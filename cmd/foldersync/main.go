@@ -34,6 +34,7 @@ import (
 	"streaming-cdn-sync/internal/explorer"
 	"streaming-cdn-sync/internal/netcheck"
 	"streaming-cdn-sync/internal/product"
+	"streaming-cdn-sync/internal/report"
 	"streaming-cdn-sync/internal/ui"
 	"streaming-cdn-sync/internal/update"
 	"streaming-cdn-sync/internal/win"
@@ -176,7 +177,7 @@ func runService(install win.Install) {
 	defer release()
 	exe, _ := os.Executable()
 	update.Tidy(exe)
-	logger := openLog("service")
+	logger := openLog("service", dir)
 	// Ended from the notification icon: the startup task's checks do not
 	// bring it back; starting FolderSync again (or signing in) does.
 	if app.Stopped(dir) {
@@ -348,7 +349,7 @@ func runIcon(install win.Install, background, portable bool) {
 	exe, _ := os.Executable()
 	update.Tidy(exe)
 	dir := app.DataDir()
-	logger := openLog("icon")
+	logger := openLog("icon", app.DataDir())
 	// Starting FolderSync (or signing in) undoes "End FolderSync".
 	app.ClearStopped(dir)
 
@@ -613,13 +614,18 @@ func summary(state app.State) string {
 	}
 }
 
-// openLog writes to a log file in the app data folder, started afresh when it passes 5 MB.
-func openLog(name string) *slog.Logger {
-	dir := app.DataDir()
+// openLog writes to a log file in the app data folder, started afresh when
+// it passes 5 MB. A crash of this process, and the errors it logs, are sent
+// to the website (package report) unless that is turned off.
+func openLog(name, dir string) *slog.Logger {
 	_ = os.MkdirAll(dir, 0o700)
 	path := filepath.Join(dir, "log.txt")
 	if name == "icon" {
 		path = filepath.Join(dir, "log-icon.txt")
+	}
+	reporter := newReporter(dir, name, path)
+	if reporter != nil {
+		reporter.CatchCrashes() // before this run writes to the log: its last lines are still the crashed run's
 	}
 	if info, err := os.Stat(path); err == nil && info.Size() > 5<<20 {
 		_ = os.Rename(path, path+".1")
@@ -632,7 +638,21 @@ func openLog(name string) *slog.Logger {
 	if os.Getenv("FOLDERSYNC_DEBUG") != "" {
 		level = slog.LevelDebug
 	}
-	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))
+	return slog.New(report.Handler(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}), reporter))
+}
+
+// newReporter sends this process's crashes and errors, with the settings'
+// private words taken out. Not for a build under development or a test
+// profile (unless FOLDERSYNC_REPORT_TEST asks), so tests do not fill the list.
+func newReporter(dir, process, logFile string) *report.Reporter {
+	if (strings.Contains(version, "-dev") || app.Profile() != "") && os.Getenv("FOLDERSYNC_REPORT_TEST") == "" {
+		return nil
+	}
+	return &report.Reporter{
+		Dir: dir, App: "foldersync", Version: version, Process: process, LogFile: logFile,
+		Origin: func() string { return app.ReadConfig(dir).Origin },
+		Hidden: func() []string { return app.PrivateWords(app.ReadConfig(dir)) },
+	}
 }
 
 // askBackground makes the startup task right after installing (the program

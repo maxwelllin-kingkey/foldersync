@@ -91,7 +91,7 @@ type window struct {
 	devices, relay, devicesNote, checkNet, routes *win.Control
 	netAsked                                     bool
 	// the program
-	programHead, version, checkUpdate, background, enableBackground *win.Control
+	programHead, version, checkUpdate, background, enableBackground, errorReports *win.Control
 
 	state                 app.State
 	lastWidth, lastHeight int
@@ -156,7 +156,9 @@ func (s *Settings) build() (*window, error) {
 			})
 		}()
 	})
-	page(TabGeneral, v.programHead, v.version, v.checkUpdate, v.background, v.enableBackground, v.deviceHead, v.nameLabel, v.deviceName, v.renameDevice, v.roomHeading, v.roomIntro, v.createRoom, v.joinLabel,
+	v.errorReports = w.Check("出錯或停止運作時自動回報給我們（不含檔名、路徑、房間代碼與電腦名稱）")
+	v.errorReports.OnClick = func() { v.run("api/error-reports", app.Request{On: v.errorReports.Checked()}, "") }
+	page(TabGeneral, v.programHead, v.version, v.checkUpdate, v.background, v.enableBackground, v.errorReports, v.deviceHead, v.nameLabel, v.deviceName, v.renameDevice, v.roomHeading, v.roomIntro, v.createRoom, v.joinLabel,
 		v.roomInput, v.joinRoom, v.roomCode, v.copyCode, v.roomNote, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom, v.summary)
 
 	// ---- folders
@@ -480,6 +482,7 @@ func (v *window) refresh() {
 	} else {
 		v.background.SetText("背景同步：未啟用。目前要登入 Windows 後才會同步；啟用時需要系統管理員確認一次。")
 	}
+	v.errorReports.SetChecked(state.ErrorReports)
 
 	// shares
 	keys, rows = nil, nil

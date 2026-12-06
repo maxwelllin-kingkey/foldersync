@@ -29,5 +29,15 @@ for a new version, and installs a download only after its size and SHA-256 match
 ## Your own storage
 
 If you set up S3-compatible storage, files are uploaded to it as they are. The
-keys stay on your computer (encrypted with Windows DPAPI) and are never sent to
+keys stay on your computer (on Windows encrypted with DPAPI; on Mac and Linux in a file only your account can read) and are never sent to
 the service or to the web version.
+
+## Error reports
+
+When the app crashes or logs an error, it sends a report to
+`streaming-cdn.ewin888.com` so the fault can be found and fixed: the error
+message and stack, the last lines of the app's log, the app version, the
+operating system and its version and a random number made for this copy of the app (only to
+count how many computers a fault reaches). File names, paths, room codes,
+device and folder names, web and IP addresses and keys are removed before
+sending. Reports are kept 90 days. Turn them off in Settings → General.

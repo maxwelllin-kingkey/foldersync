@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,6 +51,8 @@ type Updater struct {
 	// Installed is called once a new version is in place: start it and end this one.
 	Installed func(version string)
 	Client    *http.Client
+	// ManifestName is the version list for this platform (empty: ManifestFor this one).
+	ManifestName string
 
 	mu     sync.Mutex
 	status Status
@@ -154,7 +157,11 @@ func (u *Updater) Check(ctx context.Context) (bool, error) {
 }
 
 func (u *Updater) fetch(ctx context.Context, origin string) (Manifest, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+"/downloads/foldersync-manifest.json", nil)
+	name := u.ManifestName
+	if name == "" {
+		name = ManifestFor(runtime.GOOS, runtime.GOARCH)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+"/downloads/"+name, nil)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -209,7 +216,16 @@ func (u *Updater) download(ctx context.Context, origin string, manifest Manifest
 	if got := hex.EncodeToString(hash.Sum(nil)); !strings.EqualFold(got, manifest.SHA256) {
 		return errors.New("the download does not match its checksum")
 	}
-	return nil
+	return os.Chmod(target, 0o755) // Mac and Linux run only what may be run
+}
+
+// ManifestFor is the version list of a platform's download: Windows keeps
+// the first one's name (older versions read it), the others name theirs.
+func ManifestFor(goos, goarch string) string {
+	if goos == "windows" {
+		return "foldersync-manifest.json"
+	}
+	return "foldersync-manifest-" + goos + "-" + goarch + ".json"
 }
 
 // Replace puts downloaded in place of exe: the running program is renamed

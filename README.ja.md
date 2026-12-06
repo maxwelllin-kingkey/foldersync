@@ -2,7 +2,7 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · **日本語** · [한국어](README.ko.md)
 
-無料で、サーバーを経由しない Windows 向けのファイル同期・共有ツールです。フォルダーを選び、各パソコンで同じルームコードを入力するだけで、フォルダーの内容がそろいます。ファイルは暗号化された接続でパソコン同士で直接やり取りされ、サーバーには保存されません。どのファイルもブラウザーで開ける共有リンクにできます。
+無料で、サーバーを経由しないファイル同期・共有ツールです（Windows・Mac・Linux）。フォルダーを選び、各パソコンで同じルームコードを入力するだけで、フォルダーの内容がそろいます。ファイルは暗号化された接続でパソコン同士で直接やり取りされ、サーバーには保存されません。どのファイルもブラウザーで開ける共有リンクにできます。
 
 [ダウンロードと製品ページ](https://streaming-cdn.ewin888.com/products/foldersync) ·
 [Web 版](https://streaming-cdn.ewin888.com/foldersync)
@@ -34,6 +34,20 @@ Windows と Go 1.26 が必要です：
 ## インストールと削除
 
 `FolderSync.msi`（Windows Installer、現在のユーザーのみ、管理者権限は不要）でインストールします。プログラムは `%LOCALAPPDATA%\Programs\FolderSync` に置かれ、スタートメニューにショートカットを作成してサインイン時に起動し、サインイン前から同期する起動時タスクを作成します（Windows が管理者の確認を 1 回求めます）。「設定 → アプリ」から削除できます。同期したフォルダーとファイルはそのまま残ります。
+
+## Mac と Linux
+
+Mac（macOS 11 以降）または 64 ビット Linux（Intel / ARM）では、ターミナルで次を実行します。スクリプトはこのパソコン用のプログラムをダウンロードし、公開しているバージョン一覧とサイズ・SHA-256 を照合して、あなたのアカウントにだけインストールします（管理者パスワード不要）。Linux は `~/.local/share/FolderSync`（コマンドは `foldersync`）、Mac は `~/Applications/FolderSync.app` です。バックグラウンドのプログラムが同期と自動更新を行い、サインイン時に起動し、設定はブラウザーで開きます。フォルダーは完全なコピーです（エクスプローラーの同期状態アイコンはありません）。削除は `foldersync --uninstall`（Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`）で、同期したフォルダーは残ります。
+
+```sh
+curl -fsSL https://streaming-cdn.ewin888.com/downloads/foldersync-install.sh | sh
+```
+
+Mac と Linux 版も Windows 上でビルドできます（cgo 不要）。例:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o FolderSync-linux-amd64 ./cmd/foldersync
+```
 
 ## ライセンス
 

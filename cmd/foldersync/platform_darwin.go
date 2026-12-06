@@ -1,0 +1,142 @@
+//go:build darwin
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"streaming-cdn-sync/internal/app"
+	"streaming-cdn-sync/internal/product"
+	"streaming-cdn-sync/internal/update"
+)
+
+// The Mac: the app is FolderSync.app (from the disk image, or put in
+// ~/Applications by the install command); it starts at sign-in from a
+// LaunchAgent, which opens it in the background.
+
+func agentLabel() string {
+	if profile := app.Profile(); profile != "" {
+		return "app.foldersync." + profile
+	}
+	return "app.foldersync"
+}
+
+func agentFile() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Library", "LaunchAgents", agentLabel()+".plist")
+}
+
+// install leaves the app where it is and makes it start at sign-in.
+func install(exe string) (string, error) {
+	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>%s</string>
+	<key>ProgramArguments</key>
+	<array><string>%s</string><string>--background</string></array>
+	<key>RunAtLoad</key><true/>
+	<key>AbandonProcessGroup</key><true/>
+	<key>ProcessType</key><string>Interactive</string>
+</dict>
+</plist>
+`, agentLabel(), xmlText(exe))
+	path := agentFile()
+	if current, err := os.ReadFile(path); err == nil && string(current) == plist {
+		return exe, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	return exe, os.WriteFile(path, []byte(plist), 0o644)
+}
+
+// afterUpdate signs the app again (ad hoc, as it was): the new program
+// inside no longer matches the bundle's seal. The old program set aside
+// beside it goes first (a running program's file can be removed here), so
+// the seal does not name a file that is about to disappear.
+func afterUpdate(exe string) {
+	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
+	if strings.HasSuffix(bundle, ".app") {
+		update.Tidy(exe)
+		_ = exec.Command("codesign", "--force", "--deep", "-s", "-", bundle).Run()
+	}
+}
+
+func startupInstalled() bool {
+	_, err := os.Stat(agentFile())
+	return err == nil
+}
+
+// uninstall removes the sign-in start and the app (FolderSync.app).
+func uninstall(exe string) error {
+	if err := os.Remove(agentFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	// …/FolderSync.app/Contents/MacOS/FolderSync
+	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
+	if strings.HasSuffix(bundle, ".app") && filepath.Base(bundle) == product.Name+".app" {
+		return os.RemoveAll(bundle)
+	}
+	return nil
+}
+
+func xmlText(text string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
+}
+
+// appleScriptText quotes text for AppleScript.
+func appleScriptText(text string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text) + `"`
+}
+
+func hasPicker() bool { return true }
+
+func pickFolder(title string) (string, bool) {
+	out, err := exec.Command("osascript", "-e", "activate", "-e",
+		"POSIX path of (choose folder with prompt "+appleScriptText(title)+")").Output()
+	path := strings.TrimRight(strings.TrimSpace(string(out)), "/")
+	return path, err == nil && path != ""
+}
+
+func pickFiles(title, dir string) ([]string, bool) {
+	script := []string{
+		"activate",
+		"set picked to choose file with prompt " + appleScriptText(title) + " default location (POSIX file " + appleScriptText(dir) + ") with multiple selections allowed",
+		"set out to \"\"",
+		"repeat with one in picked",
+		"set out to out & POSIX path of one & linefeed",
+		"end repeat",
+		"return out",
+	}
+	var arguments []string
+	for _, line := range script {
+		arguments = append(arguments, "-e", line)
+	}
+	out, err := exec.Command("osascript", arguments...).Output()
+	if err != nil {
+		return nil, false
+	}
+	var paths []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			paths = append(paths, line)
+		}
+	}
+	return paths, len(paths) > 0
+}
+
+func openPath(target string) error {
+	return exec.Command("open", target).Run()
+}
+
+// tell shows a message (a dialog; the terminal too when started from one).
+func tell(message string) {
+	fmt.Println(message)
+	_ = exec.Command("osascript", "-e", "display dialog "+appleScriptText(message)+" with title "+appleScriptText(product.Name)+" buttons {\"OK\"} default button 1").Run()
+}

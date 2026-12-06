@@ -2,7 +2,7 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어**
 
-서버를 거치지 않는 무료 Windows 파일 동기화·공유 도구입니다. 폴더를 고르고 각 컴퓨터에서 같은 방 코드를 입력하면 폴더 내용이 같게 유지됩니다. 파일은 암호화된 연결로 컴퓨터끼리 직접 전송되며 서버에 저장되지 않습니다. 어떤 파일이든 브라우저에서 열리는 공유 링크로 만들 수 있습니다.
+서버를 거치지 않는 무료 파일 동기화·공유 도구입니다(Windows, Mac, Linux). 폴더를 고르고 각 컴퓨터에서 같은 방 코드를 입력하면 폴더 내용이 같게 유지됩니다. 파일은 암호화된 연결로 컴퓨터끼리 직접 전송되며 서버에 저장되지 않습니다. 어떤 파일이든 브라우저에서 열리는 공유 링크로 만들 수 있습니다.
 
 [다운로드 및 제품 페이지](https://streaming-cdn.ewin888.com/products/foldersync) ·
 [웹 버전](https://streaming-cdn.ewin888.com/foldersync)
@@ -34,6 +34,20 @@ Windows와 Go 1.26이 필요합니다:
 ## 설치와 제거
 
 `FolderSync.msi`(Windows Installer, 현재 사용자만, 관리자 권한 불필요)로 설치합니다. 프로그램은 `%LOCALAPPDATA%\Programs\FolderSync`에 설치되고, 시작 메뉴 바로 가기를 만들어 로그인할 때 시작하며, 로그인 전부터 동기화하는 시작 작업을 만듭니다(Windows가 관리자 확인을 한 번 요청합니다). "설정 → 앱"에서 제거할 수 있으며, 동기화한 폴더와 파일은 그대로 남습니다.
+
+## Mac과 Linux
+
+Mac(macOS 11 이상) 또는 64비트 Linux(Intel/ARM)에서는 터미널에서 다음을 실행하세요. 스크립트가 이 컴퓨터용 프로그램을 내려받아 공개된 버전 목록과 크기·SHA-256을 대조한 뒤 내 계정에만 설치합니다(관리자 암호 불필요). Linux는 `~/.local/share/FolderSync`(명령은 `foldersync`), Mac은 `~/Applications/FolderSync.app`입니다. 백그라운드 프로그램이 동기화와 자동 업데이트를 맡고, 로그인할 때 시작되며, 설정은 브라우저에서 열립니다. 폴더는 전체 사본입니다(파일 탐색기 동기화 상태 아이콘 없음). 제거는 `foldersync --uninstall`(Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`)이며, 동기화한 폴더는 남습니다.
+
+```sh
+curl -fsSL https://streaming-cdn.ewin888.com/downloads/foldersync-install.sh | sh
+```
+
+Mac과 Linux 버전도 Windows에서 빌드할 수 있습니다(cgo 불필요). 예:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o FolderSync-linux-amd64 ./cmd/foldersync
+```
 
 ## 라이선스
 

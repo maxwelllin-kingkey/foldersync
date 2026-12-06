@@ -36,7 +36,17 @@ func startDevice(t *testing.T, ctx context.Context, origin, id, name string, fol
 		ICEServers: []webrtc.ICEServer{}, NoRelay: true, LoopbackOnly: true,
 	}, engine, nil)
 	engine.Attach(member)
-	go func() { _ = engine.Run(ctx) }()
+	// Stopped before the test's folders are removed (cleanups run last
+	// first): a device still saving into one would make the removal fail.
+	stopped := make(chan struct{})
+	go func() { _ = engine.Run(ctx); close(stopped) }()
+	t.Cleanup(func() {
+		select {
+		case <-stopped:
+		case <-time.After(10 * time.Second):
+			t.Error("the device did not stop")
+		}
+	})
 	return &device{engine: engine, root: acceptRoot}
 }
 

@@ -3,6 +3,7 @@ package index
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -72,8 +73,11 @@ func TestScanWaitsForAFileToSettle(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = writer.Write(make([]byte, 1<<20))
-	if result, _ := folder.Scan(root, "dev1", "Laptop", 0); len(result.Changed) != 0 || result.Unsettled != 1 {
-		t.Fatalf("indexed while a writer holds it: %+v", result)
+	// (The Mac cannot tell who holds a file; there the settle time alone decides.)
+	if runtime.GOOS != "darwin" {
+		if result, _ := folder.Scan(root, "dev1", "Laptop", 0); len(result.Changed) != 0 || result.Unsettled != 1 {
+			t.Fatalf("indexed while a writer holds it: %+v", result)
+		}
 	}
 	_, _ = writer.Write(make([]byte, 1<<20))
 	_ = writer.Close()

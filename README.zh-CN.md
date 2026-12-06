@@ -2,7 +2,7 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-免费、不经服务器的 Windows 文件同步与分享。选好文件夹，在每台电脑输入同一个房间代码，文件夹就会保持一致；文件以加密连接从一台电脑直接传到另一台，不会存放在任何服务器上。任何文件都能做成分享链接，用浏览器打开。
+免费、不经服务器的文件同步与分享，支持 Windows、Mac 与 Linux。选好文件夹，在每台电脑输入同一个房间代码，文件夹就会保持一致；文件以加密连接从一台电脑直接传到另一台，不会存放在任何服务器上。任何文件都能做成分享链接，用浏览器打开。
 
 [下载与说明（官网）](https://streaming-cdn.ewin888.com/products/foldersync) ·
 [网页版](https://streaming-cdn.ewin888.com/foldersync)
@@ -34,6 +34,20 @@
 ## 安装与卸载
 
 用 `FolderSync.msi` 安装（Windows Installer，只为当前用户安装，不需要管理员）：程序放在 `%LOCALAPPDATA%\Programs\FolderSync`，创建开始菜单快捷方式并在登录时启动，接着创建开机任务（登录前也同步；Windows 会请你以管理员身份确认一次）。从“设置 → 应用”卸载；同步过的文件夹和文件都会保留在原处。
+
+## Mac 与 Linux
+
+Mac（macOS 11 以上）或 64 位 Linux（Intel／ARM）在终端执行下面这行。脚本会下载适合这台电脑的程序，用公布的版本清单核对大小与 SHA-256，只安装到你的账号（不需要管理员密码）：Linux 装在 `~/.local/share/FolderSync`，命令是 `foldersync`；Mac 装成 `~/Applications/FolderSync.app`。后台程序负责同步与自动更新、登录时启动，设置页在浏览器打开。文件夹是完整副本（没有资源管理器的同步状态图标）。卸载：`foldersync --uninstall`（Mac：`~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`），同步的文件夹会保留。
+
+```sh
+curl -fsSL https://streaming-cdn.ewin888.com/downloads/foldersync-install.sh | sh
+```
+
+Mac 与 Linux 版也能在 Windows 上构建（不用 cgo），例如：
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o FolderSync-linux-amd64 ./cmd/foldersync
+```
 
 ## 许可
 
