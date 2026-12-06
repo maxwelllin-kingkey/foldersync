@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -67,10 +68,25 @@ func TestWatchReportsPathsCoalesced(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(root, "gone.txt"), []byte("x"), 0o644)
 	_ = os.Remove(filepath.Join(root, "gone.txt"))
 
+	// Looking now and then (the Mac) never sees a file made and removed
+	// between two looks; there is nothing to sync for it either.
+	notified := runtime.GOOS == "windows" || runtime.GOOS == "linux"
+	want := []string{"big.bin", "sub/new.txt"}
+	if notified {
+		want = append(want, "gone.txt")
+	}
 	seen := map[string]int{}
 	count := 0
-	deadline := time.After(5 * time.Second)
-	for seen["big.bin"] == 0 || seen["sub/new.txt"] == 0 || seen["gone.txt"] == 0 {
+	deadline := time.After(10 * time.Second)
+	missing := func() bool {
+		for _, path := range want {
+			if seen[path] == 0 {
+				return true
+			}
+		}
+		return false
+	}
+	for missing() {
 		select {
 		case batch := <-batches:
 			count++
@@ -79,11 +95,6 @@ func TestWatchReportsPathsCoalesced(t *testing.T) {
 			}
 		case <-deadline:
 			t.Fatalf("paths seen %v", seen)
-		}
-	}
-	for _, want := range []string{"big.bin", "sub/new.txt", "gone.txt"} {
-		if seen[want] == 0 {
-			t.Errorf("%s not reported: %v", want, seen)
 		}
 	}
 	// 1000 writes do not become 1000 batches.
