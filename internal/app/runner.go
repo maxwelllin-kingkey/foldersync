@@ -38,6 +38,7 @@ type Runner struct {
 	member       *room.Room
 	networkFull  bool
 	networkAsk   chan struct{}
+	stopNetwork  context.CancelFunc
 	// moving: the received folders moving to a new place (move.go).
 	moving *MoveState
 
@@ -75,14 +76,22 @@ func (r *Runner) Start() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.started {
-		go r.watchNetwork(context.Background())
+		// Started again after Stop (a phone app's background runs): the
+		// earlier watch ended with Stop.
+		ctx, cancel := context.WithCancel(context.Background())
+		r.stopNetwork = cancel
+		go r.watchNetwork(ctx)
 	}
 	r.started = true
 	r.startLocked()
 }
 
-// startLocked runs the room's sync (if a room is set), then the share links.
+// startLocked runs the room's sync (if a room is set), then the share links;
+// not before Start (a phone app changes its settings while it may not sync).
 func (r *Runner) startLocked() {
+	if !r.started {
+		return
+	}
 	r.migrateSecretLocked()
 	r.cloud = nil
 	if config, ok := r.config.Storage.bucketConfig(); ok {
@@ -100,9 +109,13 @@ func (r *Runner) startRoomLocked() {
 	if !ValidRoom(config.Room) {
 		return
 	}
+	acceptRoot := config.AcceptRoot
+	if config.SendOnly {
+		acceptRoot = ""
+	}
 	sync, err := engine.New(engine.Config{
 		DeviceID: config.DeviceID, DeviceName: config.DeviceName,
-		StateDir: filepath.Join(r.dir, "state"), Folders: config.Folders, AcceptRoot: config.AcceptRoot,
+		StateDir: filepath.Join(r.dir, "state"), Folders: config.Folders, AcceptRoot: acceptRoot,
 		Shell: r.shell, Relay: r.relay, Logger: r.logger,
 		Cloud: r.cloud, CloudUpload: true, CloudOffer: config.Storage.cloudOffer(), OnCloudOffer: r.adoptOffer,
 		OnFoldersChanged: func(folders []engine.FolderConfig) {
@@ -147,6 +160,10 @@ func (r *Runner) Stop() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.started = false
+	if r.stopNetwork != nil {
+		r.stopNetwork()
+		r.stopNetwork = nil
+	}
 	r.stopLocked()
 	r.stopSharesLocked()
 }
@@ -256,6 +273,19 @@ type State struct {
 	Device  string                `json:"device"`
 	Sync    engine.Status         `json:"sync"`
 	Folders []engine.FolderConfig `json:"folders"`
+}
+
+// Recheck asks the other devices again for their whole index of these folders (engine.Recheck).
+func (r *Runner) Recheck(folderIDs ...string) {
+	r.mu.Lock()
+	sync := r.engine
+	r.mu.Unlock()
+	if sync == nil {
+		return
+	}
+	for _, id := range folderIDs {
+		sync.Recheck(id)
+	}
 }
 
 // State reports the app's state now.

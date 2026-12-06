@@ -30,7 +30,10 @@ type FolderConfig struct {
 	// share link of a few files. Empty: the whole folder.
 	Only []string `json:"only,omitempty"`
 	// Access is what the other members may do: "" sync both ways, AccessRead
-	// only download, AccessEdit also send new versions of the files.
+	// only download, AccessEdit also send new versions of the files;
+	// AccessSend: this device only sends (a phone's photos): what is added or
+	// changed here goes out, a file removed here stays on the others, and
+	// nothing from the others is taken in.
 	Access string `json:"access,omitempty"`
 	// Store names the folder in storage when Name is not its own (a share link's folder).
 	Store string `json:"store,omitempty"`
@@ -40,6 +43,7 @@ type FolderConfig struct {
 const (
 	AccessRead = "read"
 	AccessEdit = "edit"
+	AccessSend = "send"
 )
 
 // takes: a change from another member may be made here.
@@ -180,6 +184,7 @@ func (e *Engine) addFolder(config FolderConfig) (*folderState, error) {
 	if len(config.Only) > 0 {
 		idx.Limit(config.Only)
 	}
+	idx.SendOnly(config.Access == AccessSend)
 	state := &folderState{config: config, index: idx, incoming: map[string][]index.Incoming{}, recheck: map[string]bool{}}
 	e.mu.Lock()
 	e.folders[config.ID] = state
@@ -419,6 +424,25 @@ func (e *Engine) requestIndex(state *peerState, folder *folderState) {
 		since = folder.index.SeenFrom(state.device)
 	}
 	_ = state.peer.SendControl(syncIndexRequest{T: "sync-index-request", FolderID: folder.config.ID, Since: since})
+}
+
+// Recheck asks the other devices for their whole index of a folder again
+// (now, and at the next connection): a send-only folder learns afresh which
+// files the others have exactly as they are here (Shell.Synced).
+func (e *Engine) Recheck(folderID string) {
+	folder := e.folder(folderID)
+	if folder == nil {
+		return
+	}
+	folder.index.ForgetSeen()
+	for _, peer := range e.syncPeers() {
+		e.mu.Lock()
+		shares := peer.device != "" && peer.folders[folderID]
+		e.mu.Unlock()
+		if shares {
+			e.requestIndex(peer, folder)
+		}
+	}
 }
 
 // sendIndex sends the entries changed after since, in batches under the

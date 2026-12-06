@@ -33,6 +33,9 @@ type Config struct {
 	RoomFolders map[string][]engine.FolderConfig `json:"roomFolders,omitempty"`
 	// AcceptRoot is where folders other devices share are kept.
 	AcceptRoot string `json:"acceptRoot"`
+	// SendOnly: this device takes in no folders from the others (a phone,
+	// which only backs up its photos; it browses the room on demand).
+	SendOnly bool `json:"sendOnly,omitempty"`
 	// Shares are the share links: a few files of the synced folders, each
 	// link a room of its own that this device serves them in.
 	Shares []Share `json:"shares,omitempty"`
@@ -182,7 +185,7 @@ func LoadConfig(dir string) (*Config, error) {
 	if moved := MigrateRoom(config.Room); moved != config.Room {
 		config.Room, changed = moved, true
 	}
-	if config.AcceptRoot == "" {
+	if config.AcceptRoot == "" && !config.SendOnly {
 		home, _ := os.UserHomeDir()
 		config.AcceptRoot, changed = filepath.Join(home, product.FolderName), true
 	}

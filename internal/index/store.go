@@ -34,6 +34,23 @@ type Folder struct {
 	observed map[string]observation
 	busy     map[string]int
 	only     map[string]bool
+	sendOnly bool
+}
+
+// SendOnly marks a folder this device only sends (a phone's photos): a file
+// missing here is not a deletion (freeing space on the phone keeps the
+// copies elsewhere), and hidden files and folders are left out (the system's
+// thumbnails, and photos still being saved or already in its trash).
+func (f *Folder) SendOnly(on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sendOnly = on
+}
+
+func (f *Folder) isSendOnly() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sendOnly
 }
 
 // SetBusy marks a path the engine is about to write (a download on its way,
@@ -163,6 +180,13 @@ func (f *Folder) SeenFrom(device string) uint64 {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.Seen[device]
+}
+
+// ForgetSeen: the next exchange with each device takes its whole index again.
+func (f *Folder) ForgetSeen() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Seen = map[string]uint64{}
 }
 
 func (f *Folder) MarkSeen(device string, seq uint64) {

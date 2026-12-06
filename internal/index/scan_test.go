@@ -144,3 +144,34 @@ func TestCleanPathRefusesAppNames(t *testing.T) {
 		t.Errorf("an ordinary name was refused: %v", err)
 	}
 }
+
+// A send-only folder (a phone's photos) sends what is added, leaves hidden
+// files and folders out, and does not take a file removed here as deleted.
+func TestSendOnlyKeepsRemovedFilesAndSkipsHidden(t *testing.T) {
+	root := t.TempDir()
+	folder, _ := Open(filepath.Join(t.TempDir(), "index.json"), "photos01", "Phone")
+	folder.SendOnly(true)
+	_ = os.MkdirAll(filepath.Join(root, "Camera"), 0o755)
+	_ = os.MkdirAll(filepath.Join(root, ".thumbnails"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "Camera", "IMG_1.jpg"), []byte("one"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, "Camera", ".pending-1767000000-IMG_2.jpg"), []byte("two"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, ".thumbnails", "1.jpg"), []byte("thumb"), 0o644)
+	result, _ := folder.Scan(root, "phone", "Phone", 0)
+	if len(result.Changed) != 1 || result.Changed[0].Path != "Camera/IMG_1.jpg" {
+		t.Fatalf("scanned %+v", result.Changed)
+	}
+	_ = os.Remove(filepath.Join(root, "Camera", "IMG_1.jpg"))
+	for i := 0; i < 2; i++ {
+		result, _ = folder.Scan(root, "phone", "Phone", 0)
+		if len(result.Changed) != 0 {
+			t.Fatalf("a removed photo became a deletion: %+v", result.Changed)
+		}
+	}
+	if record := folder.Get("Camera/IMG_1.jpg"); record == nil || record.Deleted {
+		t.Fatalf("the removed photo's record: %+v", record)
+	}
+	result = folder.ScanPaths(root, []string{"Camera/IMG_1.jpg", ".thumbnails/1.jpg"}, "phone", "Phone", 0)
+	if len(result.Changed) != 0 {
+		t.Fatalf("a watched removal or a hidden file was taken in: %+v", result.Changed)
+	}
+}

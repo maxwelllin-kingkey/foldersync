@@ -131,6 +131,23 @@ func (r *Reporter) CatchCrashes() {
 	}
 }
 
+// SaveCrash keeps a crash this process's own runtime cannot write (a phone
+// app's Kotlin or Swift side, about to end) for SendSavedCrash at the next start.
+func (r *Reporter) SaveCrash(text string) {
+	if len(text) > 32<<10 {
+		text = text[:32<<10]
+	}
+	_ = os.WriteFile(filepath.Join(r.Dir, "crash-"+r.Process+"-pending.txt"), []byte(text+"\n\n---- log ----\n"+r.logTail()), 0o600)
+}
+
+// SendSavedCrash sends what SaveCrash kept at an earlier run (in the background).
+func (r *Reporter) SendSavedCrash() {
+	pending := filepath.Join(r.Dir, "crash-"+r.Process+"-pending.txt")
+	if _, err := os.Stat(pending); err == nil {
+		go r.sendPending(pending)
+	}
+}
+
 // sendPending sends a crash written at an earlier run, retrying for a while
 // (the computer may have just started, without a network yet); kept for the
 // next start when it never gets through.

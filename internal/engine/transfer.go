@@ -60,6 +60,8 @@ type transfers struct {
 	partials map[string]*partialState
 	// served counts pieces sent to other members.
 	served atomic.Int64
+	// servedBytes counts the bytes of those pieces.
+	servedBytes atomic.Int64
 	// links: storage links members sent, by file id; linkWaits: downloads waiting for one.
 	links     map[string]*cloudSource
 	linkWaits map[string]chan *cloudSource
@@ -687,6 +689,7 @@ func (t *transfers) serve(peer *peerState, request pieceRequest) {
 	finish, _ := json.Marshal(pieceMarker{T: "piece-end", RequestID: request.RequestID})
 	_ = peer.peer.SendBulkText(ctx, string(finish))
 	t.served.Add(1)
+	t.servedBytes.Add(int64(len(data)))
 	if peer.peer.Relayed() {
 		t.engine.config.Relay.Add(len(data))
 	}

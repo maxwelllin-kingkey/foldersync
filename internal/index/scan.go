@@ -69,12 +69,13 @@ func (f *Folder) Scan(root, device, deviceName string, settle time.Duration) (Sc
 		return s.result, nil
 	}
 	present := map[string]bool{}
+	sendOnly := f.isSendOnly()
 	err := filepath.WalkDir(root, func(full string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil // unreadable: skip, try again next scan
 		}
 		if entry.IsDir() {
-			if full != root && skipDir(entry) {
+			if full != root && (skipDir(entry) || sendOnly && strings.HasPrefix(entry.Name(), ".")) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -153,6 +154,16 @@ func (f *Folder) Incoming() []Incoming {
 	return list
 }
 
+// hidden: a part of the path starts with a dot.
+func hidden(relative string) bool {
+	for _, part := range strings.Split(relative, "/") {
+		if strings.HasPrefix(part, ".") {
+			return true
+		}
+	}
+	return false
+}
+
 func skipDir(entry fs.DirEntry) bool {
 	return strings.HasPrefix(entry.Name(), ".drop-sync") || entry.Type()&fs.ModeSymlink != 0
 }
@@ -178,6 +189,9 @@ func (s *scanner) relative(full string) (string, bool) {
 	relative = filepath.ToSlash(relative)
 	if _, err := CleanPath(relative); err != nil {
 		return "", false // a name no other device could write; not shared
+	}
+	if s.folder.isSendOnly() && hidden(relative) {
+		return "", false
 	}
 	if !s.folder.Allowed(relative) {
 		return "", false // not one of the files this index is limited to
@@ -263,7 +277,7 @@ func (s *scanner) checkGone(relative string) {
 	}
 	s.forget(relative)
 	known := s.folder.Get(relative)
-	if known == nil || known.Deleted {
+	if known == nil || known.Deleted || s.folder.isSendOnly() {
 		return
 	}
 	record := s.folder.Put(Entry{Path: relative, Deleted: true, Version: Bump(known.Version, s.device), By: s.deviceName}, 0)

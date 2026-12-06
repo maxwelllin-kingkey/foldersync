@@ -1,0 +1,4 @@
+# Made by build.sh: the sync (gomobile), the project (XcodeGen), the build.
+/Frameworks/
+/FolderSync.xcodeproj/
+/build/
