@@ -13,6 +13,7 @@
 package foldersync
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +32,7 @@ import (
 	"streaming-cdn-sync/internal/app"
 	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/report"
+	"streaming-cdn-sync/internal/update"
 )
 
 var (
@@ -228,6 +231,33 @@ func SetServer(origin string) error {
 		return nil
 	}
 	return r.Change(func(c *app.Config) error { c.Origin = parsed.String(); return nil })
+}
+
+// NewerVersion asks the website for the version on its download list
+// manifestName (the Android app from the website:
+// "foldersync-manifest-android.json") and returns it when it is later than
+// this app's; "" when it is not, or the website cannot be reached. It waits
+// for the network (10 seconds at most): never on the main thread.
+func NewerVersion(manifestName string) string {
+	r, err := current()
+	if err != nil {
+		return ""
+	}
+	origin := r.Config().Origin
+	if origin == "" {
+		origin = app.DefaultOrigin
+	}
+	checker := &update.Updater{Origin: func() string { return origin }, ManifestName: manifestName}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	latest, err := checker.Latest(ctx)
+	mu.Lock()
+	running := version
+	mu.Unlock()
+	if err != nil || !update.Newer(latest.Version, running) {
+		return ""
+	}
+	return latest.Version
 }
 
 // Leave leaves the room (the photos stay on the phone and on the computers).
@@ -485,4 +515,6 @@ func closeAll() {
 		_ = logFile.Close()
 	}
 	runner, backup, meter, native, logFile, dir = nil, nil, nil, nil, nil, ""
+	// The runtime holds the crash file open (Windows will not remove it).
+	_ = debug.SetCrashOutput(nil, debug.CrashOptions{})
 }

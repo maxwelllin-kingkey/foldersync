@@ -156,6 +156,12 @@ func (u *Updater) Check(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+// Latest asks the website what its current download is, without fetching
+// it (the phone app from the website shows a newer version to download).
+func (u *Updater) Latest(ctx context.Context) (Manifest, error) {
+	return u.fetch(ctx, strings.TrimRight(u.Origin(), "/"))
+}
+
 func (u *Updater) fetch(ctx context.Context, origin string) (Manifest, error) {
 	name := u.ManifestName
 	if name == "" {

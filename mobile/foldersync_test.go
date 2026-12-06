@@ -3,9 +3,14 @@ package foldersync
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -220,5 +225,36 @@ func TestPhotoFolderKeyOutlivesItsPath(t *testing.T) {
 	_ = SetServer("http://127.0.0.1:8080/")
 	if got := runner.Config().Origin; got != "http://127.0.0.1:8080" {
 		t.Errorf("origin %q", got)
+	}
+}
+
+// The Android app from the website learns of a newer version there.
+func TestNewerVersionOnTheWebsite(t *testing.T) {
+	var offered atomic.Value
+	offered.Store("0.8.0")
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/downloads/foldersync-manifest-android.json" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprintf(w, `{"version":%q,"file":"FolderSync.apk","size":1,"sha256":%q}`, offered.Load(), strings.Repeat("0", 64))
+	}))
+	defer site.Close()
+	if err := Open(t.TempDir(), "Test phone", "0.7.1"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeAll)
+	if err := SetServer(site.URL); err != nil {
+		t.Fatal(err)
+	}
+	if got := NewerVersion("foldersync-manifest-android.json"); got != "0.8.0" {
+		t.Fatalf("newer version %q, want 0.8.0", got)
+	}
+	offered.Store("0.7.1")
+	if got := NewerVersion("foldersync-manifest-android.json"); got != "" {
+		t.Fatalf("the same version is offered as newer: %q", got)
+	}
+	if got := NewerVersion("missing.json"); got != "" {
+		t.Fatalf("a missing list gives %q", got)
 	}
 }

@@ -47,6 +47,16 @@ object Core {
     Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.takeIf { it.isNotEmpty() }
       ?: Build.MODEL
 
+  /**
+   * A newer version on the website ("" if none, or offline). Asks the
+   * network: off the screen's thread (not on [serial] either, so the sync's
+   * calls do not wait for it).
+   */
+  fun newerVersion(context: Context): String = runCatching {
+    open(context)
+    Foldersync.newerVersion("foldersync-manifest-android.json")
+  }.getOrDefault("")
+
   @Synchronized
   fun acquire(context: Context) {
     open(context)

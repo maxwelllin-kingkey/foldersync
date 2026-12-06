@@ -20,6 +20,9 @@ android {
     targetSdk = 36
     versionName = appVersion
     versionCode = major * 10000 + minor * 100 + patch
+    // The copy downloaded from the website (FOLDERSYNC_CHANNEL=website) tells
+    // of newer versions there; one from Google Play never does (Play updates it).
+    buildConfigField("boolean", "WEBSITE_BUILD", (System.getenv("FOLDERSYNC_CHANNEL") == "website").toString())
   }
   buildFeatures {
     compose = true
@@ -27,7 +30,10 @@ android {
   }
   buildTypes {
     release {
-      isMinifyEnabled = false
+      // Smaller download: unused code and resources left out (proguard-rules.pro keeps the sync's bindings).
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Signed with the release key when one is given (FOLDERSYNC_KEYSTORE and the passwords).
       System.getenv("FOLDERSYNC_KEYSTORE")?.let { store ->
         signingConfig = signingConfigs.create("release") {
@@ -44,7 +50,9 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
   packaging {
-    jniLibs { useLegacyPackaging = false }
+    // The sync's native code compressed in the APK (unpacked when installed):
+    // a third of the download.
+    jniLibs { useLegacyPackaging = true }
   }
 }
 

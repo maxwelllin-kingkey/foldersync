@@ -37,7 +37,7 @@
 
 ## Mac 与 Linux
 
-Mac（macOS 11 以上）或 64 位 Linux（Intel／ARM）在终端执行下面这行。脚本会下载适合这台电脑的程序，用公布的版本清单核对大小与 SHA-256，只安装到你的账号（不需要管理员密码）：Linux 装在 `~/.local/share/FolderSync`，命令是 `foldersync`；Mac 装成 `~/Applications/FolderSync.app`。后台程序负责同步与自动更新、登录时启动，设置页在浏览器打开。文件夹是完整副本（没有资源管理器的同步状态图标）。卸载：`foldersync --uninstall`（Mac：`~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`），同步的文件夹会保留。
+Mac（macOS 12 以上）或 64 位 Linux（Intel／ARM）在终端执行下面这行。脚本会下载适合这台电脑的程序，用公布的版本清单核对大小与 SHA-256，只安装到你的账号（不需要管理员密码）：Linux 装在 `~/.local/share/FolderSync`，命令是 `foldersync`；Mac 装成 `~/Applications/FolderSync.app`。后台程序负责同步与自动更新、登录时启动，设置页在浏览器打开。文件夹是完整副本（没有资源管理器的同步状态图标）。卸载：`foldersync --uninstall`（Mac：`~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`），同步的文件夹会保留。
 
 ```sh
 curl -fsSL https://streaming-cdn.ewin888.com/downloads/foldersync-install.sh | sh

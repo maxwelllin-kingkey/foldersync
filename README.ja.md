@@ -37,7 +37,7 @@ Windows と Go 1.26 が必要です：
 
 ## Mac と Linux
 
-Mac（macOS 11 以降）または 64 ビット Linux（Intel / ARM）では、ターミナルで次を実行します。スクリプトはこのパソコン用のプログラムをダウンロードし、公開しているバージョン一覧とサイズ・SHA-256 を照合して、あなたのアカウントにだけインストールします（管理者パスワード不要）。Linux は `~/.local/share/FolderSync`（コマンドは `foldersync`）、Mac は `~/Applications/FolderSync.app` です。バックグラウンドのプログラムが同期と自動更新を行い、サインイン時に起動し、設定はブラウザーで開きます。フォルダーは完全なコピーです（エクスプローラーの同期状態アイコンはありません）。削除は `foldersync --uninstall`（Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`）で、同期したフォルダーは残ります。
+Mac（macOS 12 以降）または 64 ビット Linux（Intel / ARM）では、ターミナルで次を実行します。スクリプトはこのパソコン用のプログラムをダウンロードし、公開しているバージョン一覧とサイズ・SHA-256 を照合して、あなたのアカウントにだけインストールします（管理者パスワード不要）。Linux は `~/.local/share/FolderSync`（コマンドは `foldersync`）、Mac は `~/Applications/FolderSync.app` です。バックグラウンドのプログラムが同期と自動更新を行い、サインイン時に起動し、設定はブラウザーで開きます。フォルダーは完全なコピーです（エクスプローラーの同期状態アイコンはありません）。削除は `foldersync --uninstall`（Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`）で、同期したフォルダーは残ります。
 
 ```sh
 curl -fsSL https://streaming-cdn.ewin888.com/downloads/foldersync-install.sh | sh

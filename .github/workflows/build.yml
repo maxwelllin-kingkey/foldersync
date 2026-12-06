@@ -59,8 +59,8 @@ jobs:
           export PATH="$(go env GOPATH)/bin:$PATH"
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           mkdir -p mobile/android/app/libs
-          gomobile bind -target=android/arm64,android/amd64 -androidapi 29 -ldflags "-s -w -checklinkname=0" -o mobile/android/app/libs/foldersync.aar ./mobile
-          cd mobile/android && bash gradlew assembleDebug --no-daemon
+          gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 29 -ldflags "-s -w -checklinkname=0" -o mobile/android/app/libs/foldersync.aar ./mobile
+          cd mobile/android && bash gradlew assembleDebug assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: FolderSync-android

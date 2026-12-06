@@ -57,7 +57,7 @@ where they are. The package is built from `installer/FolderSync.wxs` with WiX 5.
 
 ## Mac and Linux
 
-On a Mac (macOS 11 or later) or 64-bit Linux (Intel or ARM), run this in Terminal. The script downloads the program for your computer, checks its size and SHA-256 against the published version list, and installs it for your account only (no administrator password): Linux in `~/.local/share/FolderSync` with the command `foldersync`, the Mac as `~/Applications/FolderSync.app`. A background program syncs and updates itself, starts at sign-in, and its settings open in your browser. Folders are full copies (no File Explorer status icons). Remove it with `foldersync --uninstall` (Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`); synced folders stay.
+On a Mac (macOS 12 or later) or 64-bit Linux (Intel or ARM), run this in Terminal. The script downloads the program for your computer, checks its size and SHA-256 against the published version list, and installs it for your account only (no administrator password): Linux in `~/.local/share/FolderSync` with the command `foldersync`, the Mac as `~/Applications/FolderSync.app`. A background program syncs and updates itself, starts at sign-in, and its settings open in your browser. Folders are full copies (no File Explorer status icons). Remove it with `foldersync --uninstall` (Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`); synced folders stay.
 
 ```sh
 curl -fsSL https://streaming-cdn.ewin888.com/downloads/foldersync-install.sh | sh

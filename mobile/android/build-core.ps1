@@ -1,5 +1,5 @@
 # Builds the sync (the Go package foldersync, ../) into app/libs/foldersync.aar
-# with gomobile, for phones (arm64) and the emulator (x86_64). Needs Go, the
+# with gomobile, for phones (arm64, and 32-bit arm ones) and the emulator (x86_64). Needs Go, the
 # Android SDK with its NDK, and gomobile:
 #   go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
 $ErrorActionPreference = "Stop"
@@ -17,7 +17,7 @@ Push-Location (Join-Path $here "..\..")
 try {
   # -checklinkname=0: pion's Android network-interface workaround (wlynxg/anet)
   # reaches into the standard library, which Go 1.23+ refuses by default.
-  gomobile bind -target="android/arm64,android/amd64" -androidapi 29 -ldflags "-s -w -checklinkname=0" `
+  gomobile bind -target="android/arm64,android/arm,android/amd64" -androidapi 29 -ldflags "-s -w -checklinkname=0" `
     -o (Join-Path $here "app\libs\foldersync.aar") ./mobile
   if ($LASTEXITCODE -ne 0) { throw "gomobile bind failed" }
 } finally { Pop-Location }

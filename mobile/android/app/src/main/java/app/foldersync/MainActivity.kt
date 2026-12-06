@@ -122,6 +122,9 @@ class MainActivity : ComponentActivity() {
     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 }
 
+/** The app on the website (the copy from there updates from there). */
+private const val WEBSITE_APK = "https://streaming-cdn.ewin888.com/downloads/FolderSync.apk"
+
 @Composable
 private fun Screen(activity: MainActivity) {
   var loaded by remember { mutableStateOf<PhoneState?>(null) }
@@ -137,12 +140,24 @@ private fun Screen(activity: MainActivity) {
       delay(1_000)
     }
   }
+  // The copy from the website: a newer version there, looked for once a start.
+  var newer by remember { mutableStateOf("") }
+  if (BuildConfig.WEBSITE_BUILD) LaunchedEffect(Unit) {
+    newer = withContext(Dispatchers.IO) { Core.newerVersion(activity) }
+  }
   val state = loaded
   Column(
     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text("FolderSync", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    if (newer.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("newer")) {
+      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("有新版本 $newer", fontWeight = FontWeight.SemiBold)
+        Text("下載後打開安裝即可更新，設定和備份紀錄都會保留。")
+        Button(onClick = { activity.open(WEBSITE_APK) }) { Text("下載新版本") }
+      }
+    }
     if (state == null) {
       // The first look at the sync's state (a moment).
     } else if (state.room.isEmpty()) {
