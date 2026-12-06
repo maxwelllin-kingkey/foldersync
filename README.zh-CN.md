@@ -37,6 +37,8 @@
 
 ## Mac 与 Linux
 
+Mac 从 FolderSync 页面下载 `FolderSync-mac.zip`（FolderSync.app，Apple 芯片与 Intel 共用一个程序，由 `go run ./cmd/makemacapp` 生成），打开 App 即可：它会自己复制到 `~/Applications`、登录时启动，并在浏览器打开设置页。App 没有用 Apple Developer ID 签名，第一次打开时 macOS 会要求确认（“系统设置”→“隐私与安全性”→“仍要打开”）。下面的命令在 Mac 上也能用，而且不会出现这个确认。
+
 Mac（macOS 12 以上）或 64 位 Linux（Intel／ARM）在终端执行下面这行。脚本会下载适合这台电脑的程序，用公布的版本清单核对大小与 SHA-256，只安装到你的账号（不需要管理员密码）：Linux 装在 `~/.local/share/FolderSync`，命令是 `foldersync`；Mac 装成 `~/Applications/FolderSync.app`。后台程序负责同步与自动更新、登录时启动，设置页在浏览器打开。文件夹是完整副本（没有资源管理器的同步状态图标）。卸载：`foldersync --uninstall`（Mac：`~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`），同步的文件夹会保留。
 
 ```sh

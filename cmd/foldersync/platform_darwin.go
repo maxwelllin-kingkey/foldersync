@@ -11,11 +11,12 @@ import (
 	"strings"
 
 	"streaming-cdn-sync/internal/app"
+	"streaming-cdn-sync/internal/macapp"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/update"
 )
 
-// The Mac: the app is FolderSync.app (from the disk image, or put in
+// The Mac: the app is FolderSync.app (downloaded as a zip, or put in
 // ~/Applications by the install command); it starts at sign-in from a
 // LaunchAgent, which opens it in the background.
 
@@ -31,8 +32,21 @@ func agentFile() string {
 	return filepath.Join(home, "Library", "LaunchAgents", agentLabel()+".plist")
 }
 
-// install leaves the app where it is and makes it start at sign-in.
+// install makes the app start at sign-in. Opened from anywhere but an
+// Applications folder (the Downloads folder, where macOS runs a downloaded
+// app from a temporary copy), it first copies itself into ~/Applications
+// and runs from there: it can update itself, and is found at sign-in.
 func install(exe string) (string, error) {
+	home, _ := os.UserHomeDir()
+	if bundle := macapp.Bundle(exe); bundle != "" && home != "" && !macapp.Settled(bundle, home) {
+		placed, err := macapp.Place(bundle, home)
+		if err != nil {
+			return "", err
+		}
+		// Sealed again (ad hoc, as built) for the copy's own place.
+		_ = exec.Command("codesign", "--force", "--deep", "-s", "-", macapp.Bundle(placed)).Run()
+		exe = placed
+	}
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

@@ -40,6 +40,9 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: CGO_ENABLED=0 go build -o FolderSync ./cmd/foldersync
+      # The Mac download (FolderSync.app in a zip), opened from Downloads.
+      - if: runner.os == 'macOS'
+        run: sh installer/mac-app-check.sh
 
   # The Android app (photo backup): the sync bound with gomobile, then the app.
   android:
