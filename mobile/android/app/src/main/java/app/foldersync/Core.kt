@@ -86,6 +86,8 @@ object Core {
     }
 
   fun join(entered: String) = change { Foldersync.join(entered) }
+  /** The room code in a code, a room link or a QR code's link; "" when none. */
+  fun roomOf(entered: String): String = Foldersync.roomOf(entered)
   fun leave() = change { Foldersync.leave() }
   fun setDeviceName(name: String) = change { Foldersync.setDeviceName(name) }
   fun setErrorReports(on: Boolean) = change { Foldersync.setErrorReports(on) }

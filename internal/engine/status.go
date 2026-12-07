@@ -9,8 +9,8 @@ type Status struct {
 	// Pending counts files waiting to download (or to be deleted) here, all folders.
 	Pending int `json:"pending"`
 	// RelayUsed / RelayLimit: today's relayed bytes on this device, and its allowance.
-	RelayUsed  int64 `json:"relayUsed"`
-	RelayLimit int64 `json:"relayLimit"`
+	RelayUsed  int64       `json:"relayUsed"`
+	RelayLimit int64       `json:"relayLimit"`
 	Cloud      CloudStatus `json:"cloud"`
 	// Served counts the file pieces sent to other devices since the engine
 	// started, ServedBytes their bytes.

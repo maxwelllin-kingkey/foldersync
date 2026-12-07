@@ -89,7 +89,7 @@ type Config struct {
 	// other computers (nil: not passed on); OnCloudOffer gets theirs.
 	CloudOffer   []byte
 	OnCloudOffer func([]byte)
-	Logger *slog.Logger
+	Logger       *slog.Logger
 }
 
 type folderState struct {

@@ -49,7 +49,9 @@ func WithdrawService(dir string) { _ = os.Remove(serviceFile(dir)) }
 func stoppedFile(dir string) string { return filepath.Join(dir, "stopped") }
 
 // MarkStopped records that the user ended FolderSync.
-func MarkStopped(dir string) { _ = os.WriteFile(stoppedFile(dir), []byte("ended from the notification icon\n"), 0o600) }
+func MarkStopped(dir string) {
+	_ = os.WriteFile(stoppedFile(dir), []byte("ended from the notification icon\n"), 0o600)
+}
 
 // ClearStopped undoes MarkStopped (FolderSync is started again).
 func ClearStopped(dir string) { _ = os.Remove(stoppedFile(dir)) }

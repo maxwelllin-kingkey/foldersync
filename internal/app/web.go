@@ -100,6 +100,10 @@ func (s *Settings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.writeState(w)
 		return
 	}
+	if r.Method == http.MethodGet && route == "api/phone-qr" {
+		s.writePhoneQR(w)
+		return
+	}
 	if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
 		http.Error(w, "method", http.StatusMethodNotAllowed)
 		return
@@ -429,4 +433,21 @@ func within(outer, inner string) bool {
 
 func samePath(a, b string) bool {
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b)) || strings.EqualFold(realPath(a), realPath(b))
+}
+
+// writePhoneQR answers the room's QR code for a phone (the settings page
+// shows it as an image; the page may only show data: images).
+func (s *Settings) writePhoneQR(w http.ResponseWriter) {
+	state := s.runner.State()
+	body := map[string]string{"link": state.Phone}
+	if state.Phone != "" {
+		image, err := QRCodeDataURL(state.Phone, 6)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		body["image"] = image
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(body)
 }

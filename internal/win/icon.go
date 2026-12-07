@@ -69,11 +69,11 @@ func bitmap(size int, syncing bool) []byte {
 	}
 	var out bytes.Buffer
 	header := struct {
-		Size                       uint32
-		Width, Height              int32
-		Planes, Bits               uint16
-		Compression, ImageSize     uint32
-		XPerMeter, YPerMeter       int32
+		Size                        uint32
+		Width, Height               int32
+		Planes, Bits                uint16
+		Compression, ImageSize      uint32
+		XPerMeter, YPerMeter        int32
 		ColorsUsed, ColorsImportant uint32
 	}{40, int32(size), int32(size * 2), 1, 32, 0, uint32(len(pixels)), 0, 0, 0, 0}
 	binary.Write(&out, binary.LittleEndian, header)

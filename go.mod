@@ -6,6 +6,7 @@ require (
 	github.com/coder/websocket v1.8.14
 	github.com/pion/webrtc/v4 v4.1.6
 	golang.org/x/mobile v0.0.0-20261202152028-1141fba19917
+	rsc.io/qr v0.2.0
 )
 
 require (

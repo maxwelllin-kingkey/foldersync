@@ -19,7 +19,7 @@ type Shell interface {
 
 type noShell struct{}
 
-func (noShell) Prepare(FolderConfig) error                         { return nil }
-func (noShell) Coming(FolderConfig, string, int64, time.Time)      {}
-func (noShell) Gone(FolderConfig, string)                          {}
-func (noShell) Synced(FolderConfig, string, bool)                  {}
+func (noShell) Prepare(FolderConfig) error                    { return nil }
+func (noShell) Coming(FolderConfig, string, int64, time.Time) {}
+func (noShell) Gone(FolderConfig, string)                     {}
+func (noShell) Synced(FolderConfig, string, bool)             {}

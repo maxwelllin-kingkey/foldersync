@@ -37,6 +37,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_BITCODE: NO
         CODE_SIGN_STYLE: Automatic
+        # A room's QR code (https://<site>/foldersync/app/<code>) opens the app:
+        # the site's apple-app-site-association names it.
+        CODE_SIGN_ENTITLEMENTS: FolderSync/FolderSync.entitlements
   # The simulator test's phone (e2e.sh).
   FolderSyncUITests:
     type: bundle.ui-testing

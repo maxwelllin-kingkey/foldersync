@@ -35,6 +35,11 @@ struct FolderSyncApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView().environmentObject(model)
+                // A room's QR code scanned with the Camera app (universal link).
+                .onOpenURL { model.opened = $0.absoluteString }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { model.opened = url.absoluteString }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             model.phaseChanged(phase)
@@ -51,6 +56,8 @@ final class AppModel: ObservableObject {
     @Published var network = 0
     @Published var backup = Prefs.backup
     @Published var mobileData = Prefs.mobileData
+    /// A room's QR code link the app was opened with, until handled.
+    @Published var opened: String?
     private var poll: Task<Void, Never>?
     private var hold: Task<Void, Never>?
 

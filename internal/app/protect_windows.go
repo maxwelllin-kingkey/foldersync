@@ -16,7 +16,9 @@ func Protect(secret string) (string, error) { return protect(secret, 0) }
 // ProtectForMachine encrypts a secret for this computer (DPAPI, machine
 // scope): readable by programs on this computer, before anyone signs in
 // too. The settings file it is kept in is readable by its user only.
-func ProtectForMachine(secret string) (string, error) { return protect(secret, 0x4 /* CRYPTPROTECT_LOCAL_MACHINE */) }
+func ProtectForMachine(secret string) (string, error) {
+	return protect(secret, 0x4 /* CRYPTPROTECT_LOCAL_MACHINE */)
+}
 
 func protect(secret string, scope uint32) (string, error) {
 	in := []byte(secret)

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -69,15 +70,25 @@ class MainActivity : ComponentActivity() {
     override fun onCapabilitiesChanged(network: AndroidNetwork, capabilities: android.net.NetworkCapabilities) = runOnUiThread { refresh() }
   }
 
+  /** A room's QR code link the phone opened the app with (app links), until handled. */
+  val opened = mutableStateOf<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     Core.open(this)
+    if (savedInstanceState == null) opened.value = intent?.data?.toString()
     setContent {
       MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF167E72), secondary = Color(0xFF167E72))) {
         Surface(Modifier.fillMaxSize()) { Screen(this) }
       }
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    intent.data?.let { opened.value = it.toString() }
   }
 
   override fun onStart() {
@@ -158,6 +169,7 @@ private fun Screen(activity: MainActivity) {
         Button(onClick = { activity.open(WEBSITE_APK) }) { Text("下載新版本") }
       }
     }
+    if (state != null) OpenedLink(activity, state, reload)
     if (state == null) {
       // The first look at the sync's state (a moment).
     } else if (state.room.isEmpty()) {
@@ -170,28 +182,83 @@ private fun Screen(activity: MainActivity) {
   }
 }
 
+/**
+ * A room's QR code scanned with the phone's camera opens the app with its
+ * link: out of a room it joins at once; in another room it asks first.
+ */
+@Composable
+private fun OpenedLink(activity: MainActivity, state: PhoneState, changed: () -> Unit) {
+  val link = activity.opened.value ?: return
+  val scope = rememberCoroutineScope()
+  val code = remember(link) { Core.roomOf(link) }
+  var failed by remember(link) { mutableStateOf<String?>(null) }
+  val done: () -> Unit = { activity.opened.value = null }
+  val join: () -> Unit = {
+    scope.launch {
+      val error = withContext(Core.serial) { Core.join(link) }
+      if (error == null) {
+        done()
+        activity.settingsChanged()
+        changed()
+      } else {
+        failed = error
+      }
+    }
+  }
+  val other = code.isNotEmpty() && state.room.isNotEmpty() && state.room != code
+  LaunchedEffect(link) {
+    when {
+      code.isNotEmpty() && state.room == code -> done()
+      code.isNotEmpty() && state.room.isEmpty() -> join()
+    }
+  }
+  val problem = failed ?: if (code.isEmpty()) "這個連結不是 FolderSync 房間的 QR code。" else null
+  if (problem != null || other) {
+    AlertDialog(
+      onDismissRequest = done,
+      title = { Text(if (problem != null) "無法加入房間" else "改加入房間 $code？") },
+      text = { Text(problem ?: "這支手機目前在房間 ${state.room}。改加入後，相片會備份到新房間的電腦；原房間的電腦不再收到新相片。") },
+      confirmButton = {
+        if (problem == null) TextButton(onClick = join, modifier = Modifier.testTag("switch-room")) { Text("改加入") }
+        else TextButton(onClick = done) { Text("好") }
+      },
+      dismissButton = {
+        if (problem == null) TextButton(onClick = done, modifier = Modifier.testTag("stay")) { Text("留在原房間") }
+      },
+    )
+  }
+}
+
 @Composable
 private fun JoinRoom(activity: MainActivity, changed: () -> Unit) {
   var code by remember { mutableStateOf("") }
   var error by remember { mutableStateOf<String?>(null) }
+  var scanning by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
+  val joinWith: (String) -> Unit = { entered ->
+    scope.launch {
+      error = withContext(Core.serial) { Core.join(entered) }
+      if (error == null) {
+        activity.settingsChanged()
+        changed()
+      }
+    }
+  }
   Text("把手機的相片和影片自動備份到你的電腦。")
-  Text("在電腦的 FolderSync 設定裡找到房間代碼（或網頁版連結），輸入到這裡：")
+  Text("在電腦的 FolderSync 設定（或網頁版的「手機掃描加入」）會看到房間的 QR code：")
+  if (scanning) {
+    RoomScanner(onCode = { scanning = false; joinWith(it) }, onCancel = { scanning = false })
+  } else {
+    Button(onClick = { error = null; scanning = true }, modifier = Modifier.testTag("scan")) { Text("掃描 QR code") }
+  }
+  Text("或輸入房間代碼：")
   OutlinedTextField(
     value = code, onValueChange = { code = it; error = null }, label = { Text("房間代碼") }, singleLine = true,
     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
     modifier = Modifier.fillMaxWidth().testTag("room-code"),
   )
   error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  Button(onClick = {
-    scope.launch {
-      error = withContext(Core.serial) { Core.join(code) }
-      if (error == null) {
-        activity.settingsChanged()
-        changed()
-      }
-    }
-  }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text("加入") }
+  OutlinedButton(onClick = { joinWith(code) }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text("加入") }
   Text(
     "手機只把相片和影片傳到電腦，不會下載電腦上的資料夾；要看房間裡的檔案，加入後可以用網頁版。",
     style = MaterialTheme.typography.bodySmall,

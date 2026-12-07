@@ -199,15 +199,31 @@ func Join(entered string) error {
 	})
 }
 
+// RoomOf is the room code in what someone typed, pasted or scanned (a code,
+// a room link, or the link of a room's QR code), "" when there is none: what
+// the app asks about before it leaves one room for another.
+func RoomOf(entered string) string {
+	code := roomFromEntered(entered)
+	if !app.ValidRoom(code) {
+		return ""
+	}
+	return code
+}
+
 // roomFromEntered is the code in what someone typed or pasted: a code (spaces
-// and dashes left out) or a room link.
+// and dashes left out), a room link (https://.../foldersync/<code>) or the
+// link of a room's QR code (https://.../foldersync/app/<code>), which opens
+// this app on a phone that has it.
 func roomFromEntered(entered string) string {
 	text := strings.TrimSpace(entered)
 	if parsed, err := url.Parse(text); err == nil && parsed.Host != "" {
 		parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-		if len(parts) == 2 && parts[0] == "foldersync" {
+		switch {
+		case len(parts) == 2 && parts[0] == "foldersync":
 			text = parts[1]
-		} else {
+		case len(parts) == 3 && parts[0] == "foldersync" && parts[1] == "app":
+			text = parts[2]
+		default:
 			return ""
 		}
 	}

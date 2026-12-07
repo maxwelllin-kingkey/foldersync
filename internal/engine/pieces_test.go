@@ -25,7 +25,7 @@ func TestPartialResumes(t *testing.T) {
 	}
 	partial := filepath.Join(t.TempDir(), "big.bin"+index.PartialSuffix)
 	broken := append([]byte(nil), data...)
-	broken[2<<20+5] ^= 0xff // piece 2 damaged
+	broken[2<<20+5] ^= 0xff                 // piece 2 damaged
 	copy(broken[3<<20:], make([]byte, 777)) // piece 3 never arrived
 	_ = os.WriteFile(partial, broken, 0o644)
 	entry := index.Entry{Path: "big.bin", Size: int64(len(data)), Root: content.Root, PieceSize: content.PieceSize}

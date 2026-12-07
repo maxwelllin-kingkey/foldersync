@@ -104,4 +104,3 @@ func (s *Server) broadcast(ctx context.Context, except string, value any) {
 		s.send(ctx, id, value)
 	}
 }
-

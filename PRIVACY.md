@@ -50,6 +50,8 @@ photos and videos only to the devices in your room, in the same way as above:
 never to a server. It uses mobile data only if you allow it, up to the daily
 limit you set. Its error reports are the same as the computers' and can be
 turned off in the app.
+It uses the camera only while you scan a room's QR code: the picture is read
+on the phone and never kept or sent.
 
 ## No account, no tracking
 

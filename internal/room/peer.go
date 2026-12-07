@@ -37,11 +37,11 @@ type Peer struct {
 	// Hello is what the other side announced, nil until it has.
 	Hello *Hello
 
-	room      *Room
-	initiator bool
-	pc        *webrtc.PeerConnection
-	control   *webrtc.DataChannel
-	bulk      *webrtc.DataChannel
+	room       *Room
+	initiator  bool
+	pc         *webrtc.PeerConnection
+	control    *webrtc.DataChannel
+	bulk       *webrtc.DataChannel
 	relayed    bool
 	forceRelay bool
 	queued     []webrtc.ICECandidateInit

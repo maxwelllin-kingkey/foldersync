@@ -40,20 +40,20 @@ const (
 )
 
 type logFont struct {
-	Height, Width, Escapement, Orientation, Weight                                                     int32
+	Height, Width, Escapement, Orientation, Weight                                              int32
 	Italic, Underline, StrikeOut, CharSet, OutPrecision, ClipPrecision, Quality, PitchAndFamily byte
-	FaceName                                                                                         [32]uint16
+	FaceName                                                                                    [32]uint16
 }
 
 type nonClientMetrics struct {
-	CbSize                                                            uint32
+	CbSize                                                              uint32
 	BorderWidth, ScrollWidth, ScrollHeight, CaptionWidth, CaptionHeight int32
-	CaptionFont                                                       logFont
-	SmCaptionWidth, SmCaptionHeight                                   int32
-	SmCaptionFont                                                     logFont
-	MenuWidth, MenuHeight                                             int32
-	MenuFont, StatusFont, MessageFont                                 logFont
-	PaddedBorderWidth                                                 int32
+	CaptionFont                                                         logFont
+	SmCaptionWidth, SmCaptionHeight                                     int32
+	SmCaptionFont                                                       logFont
+	MenuWidth, MenuHeight                                               int32
+	MenuFont, StatusFont, MessageFont                                   logFont
+	PaddedBorderWidth                                                   int32
 }
 
 type measureItem struct {

@@ -1,0 +1,136 @@
+package app.foldersync
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Scans a room's QR code with the camera, on the device (no service): the
+ * computer's FolderSync settings and the web version show one. [onCode] gets
+ * the code's text once; [onCancel] closes the scanner.
+ */
+@Composable
+fun RoomScanner(onCode: (String) -> Unit, onCancel: () -> Unit) {
+  val context = LocalContext.current
+  var allowed by remember {
+    mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+  }
+  var refused by remember { mutableStateOf(false) }
+  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    allowed = granted
+    refused = !granted
+  }
+  LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    when {
+      allowed -> {
+        Text("把相機對準電腦或網頁上的房間 QR code。")
+        CameraPreview(onCode)
+      }
+      refused -> Text("沒有相機權限就無法掃描；也可以直接輸入房間代碼。")
+    }
+    OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("scan-cancel")) { Text("取消掃描") }
+  }
+}
+
+@Composable
+private fun CameraPreview(onCode: (String) -> Unit) {
+  val context = LocalContext.current
+  val lifecycle = LocalLifecycleOwner.current
+  val done = remember { AtomicBoolean(false) }
+  val analyzer = remember { Executors.newSingleThreadExecutor() }
+  val preview = remember { PreviewView(context) }
+  DisposableEffect(lifecycle) {
+    val future = ProcessCameraProvider.getInstance(context)
+    future.addListener({
+      val provider = future.get()
+      val shown = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
+      val analysis = ImageAnalysis.Builder()
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+      val reader = qrReader()
+      analysis.setAnalyzer(analyzer) { image ->
+        val text = decode(reader, image)
+        image.close()
+        if (text != null && done.compareAndSet(false, true)) {
+          ContextCompat.getMainExecutor(context).execute { onCode(text) }
+        }
+      }
+      runCatching {
+        provider.unbindAll()
+        provider.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA, shown, analysis)
+      }
+    }, ContextCompat.getMainExecutor(context))
+    onDispose {
+      runCatching { future.get().unbindAll() }
+      analyzer.shutdown()
+    }
+  }
+  AndroidView({ preview }, Modifier.fillMaxWidth().aspectRatio(1f).testTag("scanner"))
+}
+
+/** The QR code in a camera frame's brightness (its Y plane), or null. */
+private fun decode(reader: MultiFormatReader, image: ImageProxy): String? {
+  val plane = image.planes[0]
+  return decodeLuminance(reader, plane.buffer, plane.rowStride, image.width, image.height)
+}
+
+/** A QR code reader as the scanner sets it up: QR codes only, trying harder. */
+internal fun qrReader(): MultiFormatReader = MultiFormatReader().apply {
+  setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true))
+}
+
+/**
+ * The QR code in a picture's brightness, one byte a pixel, rows rowStride
+ * bytes apart (a camera's rows are often longer than the picture), or null.
+ */
+internal fun decodeLuminance(reader: MultiFormatReader, buffer: ByteBuffer, rowStride: Int, width: Int, height: Int): String? {
+  val luminance = ByteArray(width * height)
+  for (y in 0 until height) {
+    buffer.position(y * rowStride)
+    buffer.get(luminance, y * width, width)
+  }
+  return try {
+    reader.decodeWithState(BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)))).text
+  } catch (_: Exception) {
+    null
+  } finally {
+    reader.reset()
+  }
+}

@@ -87,6 +87,11 @@ enum Core {
         return FoldersyncJoin(entered, &error) ? nil : message(error)
     }
 
+    /// The room code in a code, a room link or a QR code's link; "" when none.
+    static func roomOf(_ entered: String) -> String {
+        FoldersyncRoomOf(entered)
+    }
+
     static func leave() -> String? {
         open()
         var error: NSError?

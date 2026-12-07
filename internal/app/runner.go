@@ -245,10 +245,12 @@ func (r *Runner) adoptOffer(data []byte) {
 
 // State is what the tray and the settings page show.
 type State struct {
-	Running bool         `json:"running"`
-	Error   string       `json:"error,omitempty"`
-	Room    string       `json:"room"`
-	Web     string       `json:"web,omitempty"`
+	Running bool   `json:"running"`
+	Error   string `json:"error,omitempty"`
+	Room    string `json:"room"`
+	Web     string `json:"web,omitempty"`
+	// Phone is the link of the room's QR code (PhoneLink).
+	Phone   string       `json:"phone,omitempty"`
 	Shares  []ShareState `json:"shares"`
 	Storage StorageView  `json:"storage"`
 	// AcceptRoot is where folders other computers share are kept; Moving, the
@@ -323,6 +325,7 @@ func (r *Runner) State() State {
 	if config.Room != "" {
 		// The web page for devices the app does not run on.
 		state.Web = strings.TrimRight(config.Origin, "/") + "/foldersync/" + config.Room
+		state.Phone = PhoneLink(config.Origin, config.Room)
 	}
 	if sync != nil {
 		state.Sync = sync.Status()

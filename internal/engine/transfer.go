@@ -78,7 +78,7 @@ func newTransfers(engine *Engine) *transfers {
 		jobs: map[string]*job{}, active: map[string]bool{}, waits: map[uint32]*pieceWait{},
 		manifests: map[string]chan []string{}, hashCache: map[string][]string{}, sendLocks: map[string]*sync.Mutex{},
 		partials: map[string]*partialState{},
-		links: map[string]*cloudSource{}, linkWaits: map[string]chan *cloudSource{},
+		links:    map[string]*cloudSource{}, linkWaits: map[string]chan *cloudSource{},
 		putAsked: map[string]time.Time{}, putFailedAt: map[string]time.Time{}, storageWait: map[string]time.Time{},
 	}
 }

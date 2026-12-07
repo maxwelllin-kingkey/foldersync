@@ -27,4 +27,3 @@ func TestSignatureVectors(t *testing.T) {
 		t.Fatalf("presigned %s", link)
 	}
 }
-

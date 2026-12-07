@@ -46,23 +46,23 @@ const (
 	slotAsyncGetResults        = 8 // IAsyncOperation<T>
 
 	// IStorageProviderSyncRootInfo
-	slotSetID                         = 7
-	slotSetPath                       = 11
-	slotSetDisplayNameResource        = 13
-	slotSetIconResource               = 15
-	slotSetHydrationPolicy            = 17
-	slotSetHydrationPolicyModifier    = 19
-	slotSetPopulationPolicy           = 21
-	slotSetInSyncPolicy               = 23
-	slotSetHardlinkPolicy             = 25
-	slotSetShowSiblingsAsGroup        = 27
-	slotSetVersion                    = 29
-	slotSetProtectionMode             = 31
-	slotSetAllowPinning               = 33
-	slotSetProviderID                 = 7 // IStorageProviderSyncRootInfo2
-	slotManagerRegister               = 6 // IStorageProviderSyncRootManagerStatics
-	slotManagerUnregister             = 7
-	slotManagerGetInformationForPath  = 8
+	slotSetID                        = 7
+	slotSetPath                      = 11
+	slotSetDisplayNameResource       = 13
+	slotSetIconResource              = 15
+	slotSetHydrationPolicy           = 17
+	slotSetHydrationPolicyModifier   = 19
+	slotSetPopulationPolicy          = 21
+	slotSetInSyncPolicy              = 23
+	slotSetHardlinkPolicy            = 25
+	slotSetShowSiblingsAsGroup       = 27
+	slotSetVersion                   = 29
+	slotSetProtectionMode            = 31
+	slotSetAllowPinning              = 33
+	slotSetProviderID                = 7 // IStorageProviderSyncRootInfo2
+	slotManagerRegister              = 6 // IStorageProviderSyncRootManagerStatics
+	slotManagerUnregister            = 7
+	slotManagerGetInformationForPath = 8
 )
 
 // comInterface is what a COM interface pointer points at: its vtable.
@@ -241,15 +241,15 @@ func RegisterShell(root RootInfo) error {
 		func() error { return call(info, slotSetPath, uintptr(unsafe.Pointer(folder))) },
 		func() error { return setString(slotSetDisplayNameResource, root.DisplayName) },
 		func() error { return setString(slotSetIconResource, root.Icon) },
-		func() error { return call(info, slotSetHydrationPolicy, 2) },            // Full
-		func() error { return call(info, slotSetHydrationPolicyModifier, 0) },    // None
-		func() error { return call(info, slotSetPopulationPolicy, 2) },           // AlwaysFull: the app creates every placeholder
-		func() error { return call(info, slotSetInSyncPolicy, 0) },               // Default
-		func() error { return call(info, slotSetHardlinkPolicy, 0) },             // None
-		func() error { return call(info, slotSetShowSiblingsAsGroup, 0) },        // false
+		func() error { return call(info, slotSetHydrationPolicy, 2) },         // Full
+		func() error { return call(info, slotSetHydrationPolicyModifier, 0) }, // None
+		func() error { return call(info, slotSetPopulationPolicy, 2) },        // AlwaysFull: the app creates every placeholder
+		func() error { return call(info, slotSetInSyncPolicy, 0) },            // Default
+		func() error { return call(info, slotSetHardlinkPolicy, 0) },          // None
+		func() error { return call(info, slotSetShowSiblingsAsGroup, 0) },     // false
 		func() error { return setString(slotSetVersion, root.Version) },
-		func() error { return call(info, slotSetProtectionMode, 1) },             // Personal
-		func() error { return call(info, slotSetAllowPinning, 0) },               // every file is kept on the device
+		func() error { return call(info, slotSetProtectionMode, 1) }, // Personal
+		func() error { return call(info, slotSetAllowPinning, 0) },   // every file is kept on the device
 	}
 	for index, step := range steps {
 		if err := step(); err != nil {

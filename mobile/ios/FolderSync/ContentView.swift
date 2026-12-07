@@ -23,6 +23,56 @@ struct ContentView: View {
             .navigationTitle("FolderSync")
         }
         .onAppear { model.phaseChanged(.active) }
+        .modifier(OpenedLink())
+    }
+}
+
+/// A room's QR code scanned with the Camera app opens FolderSync with its
+/// link: out of a room it joins at once; in another room it asks first.
+private struct OpenedLink: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @State private var asking: String?
+    @State private var problem: String?
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: model.opened) { await handle() }
+            .alert("改加入房間 \(Core.roomOf(asking ?? ""))？", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+                Button("改加入") {
+                    if let link = asking { Task { await join(link) } }
+                    asking = nil
+                }
+                .accessibilityIdentifier("switch-room")
+                Button("留在原房間", role: .cancel) { asking = nil }
+            } message: {
+                Text("這支 iPhone 目前在房間 \(model.state?.room ?? "")。改加入後，相片會備份到新房間的電腦；原房間的電腦不再收到新相片。")
+            }
+            .alert("無法加入房間", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                Button("好", role: .cancel) { problem = nil }
+            } message: {
+                Text(problem ?? "")
+            }
+    }
+
+    private func handle() async {
+        guard let link = model.opened else { return }
+        model.opened = nil
+        let code = Core.roomOf(link)
+        if code.isEmpty {
+            problem = "這個連結不是 FolderSync 房間的 QR code。"
+            return
+        }
+        let room = await Core.run { Core.state() }.room
+        if room == code { return }
+        if room.isEmpty {
+            await join(link)
+        } else {
+            asking = link
+        }
+    }
+
+    private func join(_ link: String) async {
+        if let error = await model.join(link) { problem = error }
     }
 }
 
@@ -31,11 +81,28 @@ private struct JoinSection: View {
     @State private var code = ""
     @State private var error: String?
     @State private var busy = false
+    @State private var scanning = false
 
     var body: some View {
         Section {
             Text("把 iPhone 的相片和影片自動備份到你的電腦。")
-            TextField("房間代碼", text: $code)
+            Button {
+                error = nil
+                scanning = true
+            } label: {
+                Label("掃描 QR code", systemImage: "qrcode.viewfinder")
+            }
+            .accessibilityIdentifier("scan")
+            .sheet(isPresented: $scanning) {
+                RoomScanner { text in
+                    busy = true
+                    Task {
+                        error = await model.join(text)
+                        busy = false
+                    }
+                }
+            }
+            TextField("或輸入房間代碼", text: $code)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("room-code")
@@ -54,7 +121,7 @@ private struct JoinSection: View {
         } header: {
             Text("加入房間")
         } footer: {
-            Text("在電腦的 FolderSync 設定裡找到房間代碼（或網頁版連結），輸入到這裡。iPhone 只把相片和影片傳到電腦，不會下載電腦上的資料夾；要看房間裡的檔案，加入後可以用網頁版。")
+            Text("在電腦的 FolderSync 設定（或網頁版的「手機掃描加入」）會看到房間的 QR code：用 iPhone 的相機掃描就會開啟 FolderSync 並加入，或在這裡掃描、輸入房間代碼。iPhone 只把相片和影片傳到電腦，不會下載電腦上的資料夾；要看房間裡的檔案，加入後可以用網頁版。")
         }
     }
 }

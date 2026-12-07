@@ -62,10 +62,10 @@ const (
 	nifTip     = 0x4
 	nifInfo    = 0x10
 
-	mfString    = 0x0
-	mfPopup     = 0x10
-	mfGrayed    = 0x1
-	mfSeparator = 0x800
+	mfString       = 0x0
+	mfPopup        = 0x10
+	mfGrayed       = 0x1
+	mfSeparator    = 0x800
 	tpmReturnCmd   = 0x0100
 	tpmRightButton = 0x0002
 )
@@ -157,10 +157,10 @@ func (t *Tray) OnUI(fn func()) {
 }
 
 var (
-	trayMu       sync.Mutex
-	trayForProc  *Tray
-	wndProcOnce  sync.Once
-	wndProcPtr   uintptr
+	trayMu      sync.Mutex
+	trayForProc *Tray
+	wndProcOnce sync.Once
+	wndProcPtr  uintptr
 )
 
 // Run shows the icon and handles it until ctx ends or Quit is called. It

@@ -11,6 +11,9 @@
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
   <!-- Without it the system removes where a photo was taken from what the app reads. -->
   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+  <!-- Scanning a room's QR code in the app (frames stay on the phone). -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
 
   <application
     android:name=".FolderSyncApp"
@@ -30,6 +33,14 @@
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- A room's QR code (https://<site>/foldersync/app/<code>) opens the app
+           and joins the room; the site's assetlinks.json verifies the app. -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:host="streaming-cdn.ewin888.com" android:pathPrefix="/foldersync/app/" />
       </intent-filter>
     </activity>
   </application>

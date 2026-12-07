@@ -48,20 +48,27 @@ func (v *window) layout(width, height int) {
 			v.joinRoom.Move(x+374, y-1, 80, 28)
 			y += 46
 		} else {
-			show(v.roomCode, v.copyCode, v.roomNote, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom)
-			v.roomCode.Move(x, y, 360, 44)
-			v.copyCode.Move(x+370, y+7, 100, 30)
+			show(v.roomCode, v.copyCode, v.roomNote, v.phoneQR, v.phoneLabel, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom)
+			// The QR code for a phone on the right, the rest beside it.
+			const qr = 172
+			lw := cw - qr - 20
+			top := y
+			v.phoneQR.Move(x+cw-qr, top, qr, qr)
+			v.phoneLabel.Move(x+cw-qr, top+qr+4, qr, 22)
+			v.showPhoneQR(v.w.Pixels(qr))
+			v.roomCode.Move(x, y, min(360, lw-110), 44)
+			v.copyCode.Move(x+min(370, lw-100), y+7, 100, 30)
 			y += 54
-			v.roomNote.Move(x, y, cw, 40)
+			v.roomNote.Move(x, y, lw, 40)
 			y += 48
-			v.webLabel.Move(x, y, cw, 20)
+			v.webLabel.Move(x, y, lw, 20)
 			y += 24
-			v.webLink.Move(x, y, cw-220, 26)
-			v.copyWeb.Move(x+cw-210, y-1, 100, 28)
-			v.openWeb.Move(x+cw-100, y-1, 100, 28)
+			v.webLink.Move(x, y, lw-220, 26)
+			v.copyWeb.Move(x+lw-210, y-1, 100, 28)
+			v.openWeb.Move(x+lw-100, y-1, 100, 28)
 			y += 46
 			v.leaveRoom.Move(x, y, 120, 30)
-			y += 46
+			y = max(y+46, top+qr+34)
 		}
 		v.summary.Move(x, y, cw, 40)
 		y += 44

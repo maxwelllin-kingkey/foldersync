@@ -24,6 +24,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>掃描電腦或網頁上的房間 QR code 來加入房間（畫面只在 iPhone 上辨識，不會傳出去）。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>FolderSync 會把你的相片和影片備份到你自己的電腦。</string>
 	<key>UIBackgroundModes</key>

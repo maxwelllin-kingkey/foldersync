@@ -17,6 +17,9 @@
   .card h2 { margin: 0; font-size: 16px; }
   .muted { color: var(--muted); font-size: 13px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .phone-qr { align-items: center; flex-wrap: nowrap; }
+  .phone-qr img { background: #fff; border-radius: 8px; flex-shrink: 0; width: 200px; height: 200px; image-rendering: pixelated; }
+  .phone-qr p { margin: 4px 0 0; }
   button, input { font: inherit; height: 38px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 14px; }
   input { min-width: 0; flex: 1; }
   button { cursor: pointer; }
@@ -71,6 +74,7 @@
     <div id="in-room" hidden>
       <div class="row"><span class="code" id="room-code"></span><button id="copy">複製代碼</button></div>
       <p class="muted">在其他電腦打開 FolderSync，輸入這個代碼就會加入。檔案只在你的電腦之間直接傳送，不經過也不存放在伺服器上。</p>
+      <div class="row phone-qr"><img id="phone-qr" alt="手機掃描加入這個房間的 QR code" hidden><div><b>手機掃描加入</b><p class="muted">用手機的相機掃描這個 QR code：裝了 FolderSync App 的手機會直接開啟 App 並加入房間，自動備份相片和影片；還沒裝的話，會帶你去下載。</p></div></div>
       <p class="muted">手機、Mac 或其他裝置用瀏覽器開啟 <a id="web-link" target="_blank" rel="noopener"></a> 即可下載或上傳檔案。</p>
       <div class="row"><button class="danger" id="leave">離開房間</button></div>
     </div>
@@ -141,6 +145,7 @@
   const base = location.pathname;
   const $ = (id) => document.getElementById(id);
   let editingName = false;
+  let phoneShown = "";
   let lastShares = "";
 
   function size(bytes) {
@@ -232,6 +237,15 @@
     $("room-code").textContent = state.room || "";
     $("web-link").textContent = state.web || "";
     $("web-link").href = state.web || "#";
+    if ((state.phone || "") !== phoneShown) {
+      phoneShown = state.phone || "";
+      $("phone-qr").hidden = true;
+      if (phoneShown) fetch("api/phone-qr").then((r) => r.json()).then((qr) => {
+        if (qr.link !== phoneShown || !qr.image) return;
+        $("phone-qr").src = qr.image;
+        $("phone-qr").hidden = false;
+      }).catch(() => {});
+    }
     const moving = state.moving;
     $("accept-root").textContent = moving && moving.active ? "正在把收到的資料夾搬到 " + moving.to + "（" + moving.done + " / " + moving.total + "），搬完前暫停同步…"
       : "其他電腦同步過來的資料夾會放在 " + data.acceptRoot + (moving && moving.error ? "。" + moving.error : "");

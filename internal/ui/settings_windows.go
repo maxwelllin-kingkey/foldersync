@@ -74,22 +74,27 @@ type window struct {
 	roomCode, copyCode, roomNote, webLabel, webLink  *win.Control
 	copyWeb, openWeb, leaveRoom, summary, deviceHead *win.Control
 	nameLabel                                        *win.Control
+	// The room's QR code for a phone (drawn at the screen's pixels, again
+	// when the link or the size changes).
+	phoneQR, phoneLabel *win.Control
+	phoneShown          string
+	phonePixels         int
 	// folders
 	folderIntro, folders, addFolder, openFolder, removeFolder, acceptRoot, moveAccept *win.Control
 	// shares
-	shareIntro, shares, createShare, stopShare, shareGroup             *win.Control
+	shareIntro, shares, createShare, stopShare, shareGroup            *win.Control
 	linkLabel, link, copyLink, shareNameLabel, shareName, renameShare *win.Control
-	accessLabel, access, expiryLabel, expiry, files, addFiles          *win.Control
+	accessLabel, access, expiryLabel, expiry, files, addFiles         *win.Control
 	removeFile                                                        *win.Control
 	// storage
 	storageIntro, storageSummary, storageStatus, editStorage, disableStorage *win.Control
-	storageLabels                                                          [6]*win.Control
-	storageFields                                                          [6]*win.Control
-	storageShare, saveStorage, cancelStorage, storageNote                  *win.Control
-	editingStorage                                                         bool
+	storageLabels                                                            [6]*win.Control
+	storageFields                                                            [6]*win.Control
+	storageShare, saveStorage, cancelStorage, storageNote                    *win.Control
+	editingStorage                                                           bool
 	// devices
 	devices, relay, devicesNote, checkNet, routes *win.Control
-	netAsked                                     bool
+	netAsked                                      bool
 	// the program
 	programHead, version, checkUpdate, background, enableBackground, errorReports *win.Control
 
@@ -126,7 +131,9 @@ func (s *Settings) build() (*window, error) {
 	v.roomCode = w.Large("")
 	v.copyCode = w.Button("複製代碼", func() { v.copy(v.state.Room) })
 	v.roomNote = w.Label("在其他電腦打開 FolderSync，輸入這個代碼就會加入。檔案只在你的裝置之間直接傳送，不經過也不存放在伺服器上。")
-	v.webLabel = w.Label("手機、Mac 或其他裝置用瀏覽器開啟：")
+	v.phoneQR = w.Picture()
+	v.phoneLabel = w.Label("用手機相機掃描加入")
+	v.webLabel = w.Label("Mac 或其他裝置用瀏覽器開啟：")
 	v.webLink = w.Edit(false, true)
 	v.copyWeb = w.Button("複製網址", func() { v.copy(v.state.Web) })
 	v.openWeb = w.Button("開啟網頁版", func() { win.Open(v.state.Web) })
@@ -159,7 +166,7 @@ func (s *Settings) build() (*window, error) {
 	v.errorReports = w.Check("出錯或停止運作時自動回報給我們（不含檔名、路徑、房間代碼與電腦名稱）")
 	v.errorReports.OnClick = func() { v.run("api/error-reports", app.Request{On: v.errorReports.Checked()}, "") }
 	page(TabGeneral, v.programHead, v.version, v.checkUpdate, v.background, v.enableBackground, v.errorReports, v.deviceHead, v.nameLabel, v.deviceName, v.renameDevice, v.roomHeading, v.roomIntro, v.createRoom, v.joinLabel,
-		v.roomInput, v.joinRoom, v.roomCode, v.copyCode, v.roomNote, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom, v.summary)
+		v.roomInput, v.joinRoom, v.roomCode, v.copyCode, v.roomNote, v.phoneQR, v.phoneLabel, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom, v.summary)
 
 	// ---- folders
 	v.folderIntro = w.Label("這些資料夾會和房間裡的其他電腦保持一致。新增的資料夾會同步到房間裡的所有電腦。")
@@ -418,6 +425,9 @@ func (v *window) refresh() {
 	}
 	v.roomCode.SetText(state.Room)
 	v.webLink.SetText(state.Web)
+	if v.phonePixels > 0 {
+		v.showPhoneQR(v.phonePixels)
+	}
 	switch {
 	case !inRoom:
 		v.summary.SetText("還沒有加入房間。")
@@ -704,4 +714,28 @@ func (v *window) changeAcceptRoot() {
 			v.run("api/accept-root", app.Request{Paths: []string{path}, Move: move}, "")
 		})
 	}()
+}
+
+// showPhoneQR draws the room's QR code for a phone at pixels wide (or clears
+// it out of a room), only when the link or the size changed.
+func (v *window) showPhoneQR(pixels int) {
+	link := v.state.Phone
+	if link == v.phoneShown && pixels == v.phonePixels {
+		return
+	}
+	v.phoneShown, v.phonePixels = link, pixels
+	if link == "" {
+		v.phoneQR.SetImage(nil)
+		return
+	}
+	code, err := app.QRCode(link)
+	if err != nil {
+		v.phoneQR.SetImage(nil)
+		return
+	}
+	picture, err := app.QRCodeImage(link, max(1, pixels/(code.Size+8)))
+	if err != nil {
+		picture = nil
+	}
+	v.phoneQR.SetImage(picture)
 }
