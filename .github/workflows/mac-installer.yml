@@ -1,5 +1,9 @@
 name: Mac installer
 
+# FolderSync.dmg and the signed FolderSync-mac.zip (the app's updates), from
+# the app the website offers. With the signing secrets (the repository's
+# own), both are signed with a Developer ID and notarized by Apple; without
+# them (a fork), they are made unsigned.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +20,8 @@ permissions:
 jobs:
   dmg:
     runs-on: macos-latest
+    env:
+      SIGNING: ${{ secrets.MAC_SIGN_P12 != '' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -28,23 +34,51 @@ jobs:
         run: |
           curl -fsSL "$ZIP_URL" -o FolderSync-mac.zip
           echo "$ZIP_SHA256  FolderSync-mac.zip" | shasum -a 256 -c
+          mkdir -p app out
+          ditto -x -k FolderSync-mac.zip app
+      - name: Signed and notarized
+        if: env.SIGNING == '1'
+        env:
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }}
+          MAC_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          sh installer/sign-mac.sh keychain
+          sh installer/sign-mac.sh app app/FolderSync.app
+          ditto -c -k --norsrc --noextattr --keepParent app/FolderSync.app out/FolderSync-mac.zip
       - name: The installer
         run: |
-          mkdir -p out
-          sh installer/make-dmg.sh FolderSync-mac.zip out/FolderSync.dmg
+          sh installer/make-dmg.sh app/FolderSync.app out/FolderSync.dmg
+      - name: The installer, signed and notarized
+        if: env.SIGNING == '1'
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: sh installer/sign-mac.sh dmg out/FolderSync.dmg
+      - name: Updated from the signed zip, the app stays signed
+        if: env.SIGNING == '1'
+        run: MAC_SIGNED_ZIP="$PWD/out/FolderSync-mac.zip" go test -run TestTheSignedAppStaysSigned -v ./internal/macapp
       - name: Opened, as a person would
         run: |
           hdiutil attach -nobrowse -readonly out/FolderSync.dmg
           test -L /Volumes/FolderSync/Applications
           test "$(readlink /Volumes/FolderSync/Applications)" = /Applications
-          sh installer/mac-app-check.sh /Volumes/FolderSync/FolderSync.app
+          MAC_SIGNED="$SIGNING" sh installer/mac-app-check.sh /Volumes/FolderSync/FolderSync.app
           hdiutil detach /Volumes/FolderSync
           hdiutil attach out/FolderSync.dmg
           open /Volumes/FolderSync
           sleep 6
           screencapture -x out/window.png || true
           hdiutil detach /Volumes/FolderSync || true
-          shasum -a 256 out/FolderSync.dmg
+          shasum -a 256 out/*
+      - name: Cleaned up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/foldersync-sign.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP"/*.p8 "$RUNNER_TEMP"/*.p12
       - uses: actions/upload-artifact@v4
         with:
           name: FolderSync-dmg

@@ -89,6 +89,10 @@ func install(exe string) (string, error) {
 
 func afterUpdate(string) {}
 
+// Linux updates the program alone (update.Replace).
+func updateManifest(string) string                          { return "" }
+func updateApply(string) func(exe, downloaded string) error { return nil }
+
 func startupInstalled() bool {
 	_, err := os.Stat(autostartFile())
 	return err == nil

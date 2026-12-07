@@ -1,16 +1,21 @@
 #!/bin/sh
-# Makes the Mac installer, FolderSync.dmg, from the app the website offers
-# (FolderSync-mac.zip): a disk image whose window shows the app and the
+# Makes the Mac installer, FolderSync.dmg, from the app (FolderSync.app, or
+# the zip of it the website offers, FolderSync-mac.zip): a disk image whose window shows the app and the
 # Applications folder with an arrow between them, to drag one onto the other.
 # On a Mac (hdiutil); uses create-dmg (Homebrew) to lay out the window.
 #
 #   sh installer/make-dmg.sh FolderSync-mac.zip FolderSync.dmg
+#   sh installer/make-dmg.sh FolderSync.app FolderSync.dmg   (e.g. as signed)
 set -eu
-zip="$1"; out="$2"
+app="$1"; out="$2"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 mkdir "$work/source"
-ditto -x -k "$zip" "$work/source"
+if [ -d "$app" ]; then
+  ditto "$app" "$work/source/FolderSync.app"
+else
+  ditto -x -k "$app" "$work/source"
+fi
 test -x "$work/source/FolderSync.app/Contents/MacOS/FolderSync"
 (cd "$root" && go run ./cmd/makemacapp --background "$work/background.png")
 command -v create-dmg >/dev/null 2>&1 || brew install create-dmg

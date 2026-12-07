@@ -114,6 +114,7 @@ func runService(dir, exe string) {
 	}
 	updater := &update.Updater{
 		Origin: func() string { return runner.Config().Origin }, Exe: exe, Current: version,
+		ManifestName: updateManifest(exe), Apply: updateApply(exe),
 		Installed: func(latest string) {
 			afterUpdate(exe)
 			logger.Info("a new version is in place; restarting", "version", latest)

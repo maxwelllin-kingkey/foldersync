@@ -165,26 +165,105 @@ func Place(bundle, home string) (string, error) {
 		return "", err
 	}
 	target := filepath.Join(applications, Name+".app")
-	staging, err := os.MkdirTemp(applications, ".FolderSync-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(staging)
-	copied := filepath.Join(staging, Name+".app")
-	if err := copyTree(bundle, copied); err != nil {
-		return "", err
-	}
-	// The old copy is set aside first (a running program's file may be
-	// replaced on the Mac: it keeps running from the file it opened).
-	old := filepath.Join(staging, "old.app")
-	if err := os.Rename(target, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", err
-	}
-	if err := os.Rename(copied, target); err != nil {
-		_ = os.Rename(old, target)
+	if err := swap(target, func(copied string) error { return copyTree(bundle, copied) }); err != nil {
 		return "", err
 	}
 	return filepath.Join(target, "Contents", "MacOS", Name), nil
+}
+
+// ManifestName is the version list of the Mac app's updates: the whole app
+// (FolderSync-mac.zip, signed), so an updated app keeps its signature.
+const ManifestName = "foldersync-manifest-mac.json"
+
+// Update puts the app in a downloaded zip (FolderSync-mac.zip, checked
+// against its version list) in place of the app bundle: file by file, as
+// signed, so the app's signature and its permissions carry over.
+func Update(bundle, zipFile string) error {
+	return swap(bundle, func(copied string) error { return unzip(zipFile, filepath.Dir(copied)) })
+}
+
+// swap makes a new copy of an app beside target (in a hidden folder, put
+// there by fill) and puts it in target's place. The old copy is set aside
+// first (a running program's file may be replaced on the Mac: it keeps
+// running from the file it opened) and then removed.
+func swap(target string, fill func(copied string) error) error {
+	staging, err := os.MkdirTemp(filepath.Dir(target), ".FolderSync-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
+	copied := filepath.Join(staging, Name+".app")
+	if err := fill(copied); err != nil {
+		return err
+	}
+	if info, err := os.Stat(filepath.Join(copied, "Contents", "MacOS", Name)); err != nil || !info.Mode().IsRegular() {
+		return errors.New("the new app has no program")
+	}
+	old := filepath.Join(staging, "old.app")
+	if err := os.Rename(target, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Rename(copied, target); err != nil {
+		_ = os.Rename(old, target)
+		return err
+	}
+	return nil
+}
+
+// unzip unpacks the app (FolderSync.app/…) from a zip into dir. Anything
+// else in the zip (what a Mac adds, __MACOSX/) is skipped; links and paths
+// leaving the app are refused.
+func unzip(zipFile, dir string) error {
+	archive, err := zip.OpenReader(zipFile)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+	prefix := Name + ".app/"
+	for _, file := range archive.File {
+		name := file.Name
+		if strings.HasPrefix(name, "__MACOSX/") {
+			continue
+		}
+		if !strings.HasPrefix(name, prefix) || strings.Contains(name, `\`) || !fs.ValidPath(strings.TrimSuffix(name, "/")) {
+			return fmt.Errorf("the zip holds %q", name)
+		}
+		target := filepath.Join(dir, filepath.FromSlash(name))
+		mode := file.Mode()
+		switch {
+		case mode.IsDir():
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				return err
+			}
+		case mode.IsRegular():
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			if err := unzipFile(file, target, mode.Perm()|0o600); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("the zip holds %q, not a file", name)
+		}
+	}
+	return nil
+}
+
+func unzipFile(file *zip.File, target string, mode fs.FileMode) error {
+	in, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, io.LimitReader(in, 1<<30)); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 func copyTree(source, target string) error {

@@ -53,6 +53,9 @@ type Updater struct {
 	Client    *http.Client
 	// ManifestName is the version list for this platform (empty: ManifestFor this one).
 	ManifestName string
+	// Apply puts the checked download in place of the program (empty:
+	// Replace; the Mac app downloads the whole app and puts that in place).
+	Apply func(exe, downloaded string) error
 
 	mu     sync.Mutex
 	status Status
@@ -145,7 +148,12 @@ func (u *Updater) Check(ctx context.Context) (bool, error) {
 		u.set(Status{Checked: time.Now(), State: "failed", Error: err.Error(), Latest: manifest.Version})
 		return false, err
 	}
-	if err := Replace(u.Exe, downloaded); err != nil {
+	apply := u.Apply
+	if apply == nil {
+		apply = Replace
+	}
+	if err := apply(u.Exe, downloaded); err != nil {
+		_ = os.Remove(downloaded)
 		u.set(Status{Checked: time.Now(), State: "failed", Error: err.Error(), Latest: manifest.Version})
 		return false, err
 	}

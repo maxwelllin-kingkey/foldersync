@@ -43,8 +43,7 @@ func install(exe string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		// Sealed again (ad hoc, as built) for the copy's own place.
-		_ = exec.Command("codesign", "--force", "--deep", "-s", "-", macapp.Bundle(placed)).Run()
+		reseal(macapp.Bundle(placed))
 		exe = placed
 	}
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
@@ -70,16 +69,42 @@ func install(exe string) (string, error) {
 	return exe, os.WriteFile(path, []byte(plist), 0o644)
 }
 
-// afterUpdate signs the app again (ad hoc, as it was): the new program
-// inside no longer matches the bundle's seal. The old program set aside
-// beside it goes first (a running program's file can be removed here), so
-// the seal does not name a file that is about to disappear.
-func afterUpdate(exe string) {
-	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
-	if strings.HasSuffix(bundle, ".app") {
-		update.Tidy(exe)
-		_ = exec.Command("codesign", "--force", "--deep", "-s", "-", bundle).Run()
+// The app updates as a whole (the signed FolderSync-mac.zip put in place of
+// the app, macapp.Update): it keeps its signature, and with it what the
+// person allowed it (the folders it may read). A program outside an app
+// updates alone.
+func updateManifest(exe string) string {
+	if macapp.Bundle(exe) != "" {
+		return macapp.ManifestName
 	}
+	return ""
+}
+
+func updateApply(exe string) func(exe, downloaded string) error {
+	bundle := macapp.Bundle(exe)
+	if bundle == "" {
+		return nil
+	}
+	return func(_, downloaded string) error { return macapp.Update(bundle, downloaded) }
+}
+
+// afterUpdate tidies what the update left and, should the app's seal no
+// longer hold (an older version updated by its program alone), seals it again.
+func afterUpdate(exe string) {
+	if bundle := macapp.Bundle(exe); bundle != "" {
+		update.Tidy(exe)
+		reseal(bundle)
+	}
+}
+
+// reseal keeps an app's signature when it still holds (the app as signed,
+// copied file by file), and signs the app ad hoc otherwise (an app built
+// without a Developer ID, or changed since): macOS runs only sealed apps.
+func reseal(bundle string) {
+	if exec.Command("codesign", "--verify", "--strict", bundle).Run() == nil {
+		return
+	}
+	_ = exec.Command("codesign", "--force", "--deep", "-s", "-", bundle).Run()
 }
 
 func startupInstalled() bool {

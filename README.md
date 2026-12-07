@@ -57,7 +57,7 @@ where they are. The package is built from `installer/FolderSync.wxs` with WiX 5.
 
 ## Mac and Linux
 
-On a Mac, download `FolderSync.dmg` from the FolderSync page (FolderSync.app, one program for Apple silicon and Intel, made by `cmd/makemacapp` + `installer/make-dmg.sh`) and open the app: it copies itself into `~/Applications`, starts at sign-in and opens its settings in your browser. The app is not signed with an Apple Developer ID, so the first time macOS asks you to confirm it (System Settings → Privacy & Security → Open Anyway). The command below works on a Mac too, without that question.
+On a Mac, download `FolderSync.dmg` from the FolderSync page (FolderSync.app, one program for Apple silicon and Intel, made by `cmd/makemacapp` + `installer/make-dmg.sh`, signed with a Developer ID and notarized by Apple by `installer/sign-mac.sh`) and open the app: it copies itself into `~/Applications`, starts at sign-in and opens its settings in your browser. It updates itself as a whole app (the signed `FolderSync-mac.zip`), so it stays signed. The command below works on a Mac too.
 
 On a Mac (macOS 12 or later) or 64-bit Linux (Intel or ARM), run this in Terminal. The script downloads the program for your computer, checks its size and SHA-256 against the published version list, and installs it for your account only (no administrator password): Linux in `~/.local/share/FolderSync` with the command `foldersync`, the Mac as `~/Applications/FolderSync.app`. A background program syncs and updates itself, starts at sign-in, and its settings open in your browser. Folders are full copies (no File Explorer status icons). Remove it with `foldersync --uninstall` (Mac: `~/Applications/FolderSync.app/Contents/MacOS/FolderSync --uninstall`); synced folders stay.
 
