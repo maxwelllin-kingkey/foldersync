@@ -1,0 +1,72 @@
+name: iOS release
+
+# The iPhone app for the App Store: built from this source on a Mac, signed
+# with the team's Apple Distribution key and App Store profile (the
+# repository's own secrets) and sent to App Store Connect (TestFlight, then
+# review). The build number is this workflow's run number.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appstore:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Signing key and profile
+        env:
+          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
+          IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+        run: |
+          keychain="$RUNNER_TEMP/ios-sign.keychain-db"
+          password="$(openssl rand -hex 16)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$IOS_DIST_P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$keychain" -P "$IOS_DIST_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm -f "$RUNNER_TEMP/dist.p12"
+          curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$RUNNER_TEMP/wwdr.cer"
+          security import "$RUNNER_TEMP/wwdr.cer" -k "$keychain" || true
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$keychain" | grep -q "Apple Distribution"
+          printf '%s' "$IOS_PROFILE" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          uuid="$(security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" | plutil -extract UUID raw -o - -)"
+          name="$(security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" | plutil -extract Name raw -o - -)"
+          team="$(security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" | plutil -extract TeamIdentifier.0 raw -o - -)"
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$RUNNER_TEMP/profile.mobileprovision" "$dir/$uuid.mobileprovision"
+          done
+          printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/asc.p8"
+          {
+            echo "PROFILE_NAME=$name"
+            echo "TEAM_ID=$team"
+          } >> "$GITHUB_ENV"
+      - name: Build and send to App Store Connect
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          ASC_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: ASC_KEY_PATH="$RUNNER_TEMP/asc.p8" bash mobile/ios/build.sh appstore
+      - name: Cleaned up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/ios-sign.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP"/*.p8 "$RUNNER_TEMP"/*.p12 "$RUNNER_TEMP"/*.mobileprovision
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FolderSync-ios-appstore
+          path: |
+            mobile/ios/build/export/*.log
+            mobile/ios/build/export/*.plist
+          if-no-files-found: ignore

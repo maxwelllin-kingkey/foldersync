@@ -41,3 +41,23 @@ operating system and its version and a random number made for this copy of the a
 count how many computers a fault reaches). File names, paths, room codes,
 device and folder names, web and IP addresses and keys are removed before
 sending. Reports are kept 90 days. Turn them off in Settings → General.
+
+## The phone app (Android and iPhone)
+
+The phone app backs up the photos and videos you choose to your own computers
+in your room. It reads your photo library only with your permission, and sends
+photos and videos only to the devices in your room, in the same way as above:
+never to a server. It uses mobile data only if you allow it, up to the daily
+limit you set. Its error reports are the same as the computers' and can be
+turned off in the app.
+
+## No account, no tracking
+
+FolderSync has no account, no advertising and no analytics. It does not track
+you across apps or websites and does not sell or share any data with third
+parties.
+
+## Questions
+
+Questions about privacy: the contact form at
+https://streaming-cdn.ewin888.com/#contact.

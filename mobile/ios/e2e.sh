@@ -21,13 +21,16 @@ import json, sys
 runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r.get("platform") == "iOS" and r.get("isAvailable")]
 runtime = runtimes[-1]
 phones = [t["identifier"] for t in runtime["supportedDeviceTypes"] if t["productFamily"] == "iPhone"]
-print(runtime["identifier"], phones[-1])')
+# The largest iPhone (a Pro Max): its screenshots are the 6.9-inch ones App Store Connect asks for.
+largest = [p for p in phones if p.endswith("-Pro-Max")]
+print(runtime["identifier"], (largest or phones)[-1])')
 echo "simulator: $type on $runtime"
 udid="$(xcrun simctl create foldersync-e2e "$type" "$runtime")"
 cleanup() { xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete "$udid" >/dev/null 2>&1 || true; rm -rf "$work"; }
 trap cleanup EXIT
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b >/dev/null
+xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
 xcrun simctl addmedia "$udid" "$here"/e2e/photos/*
 xcrun simctl privacy "$udid" grant photos app.foldersync || true
 xcrun simctl install "$udid" "$app"
@@ -43,13 +46,18 @@ computer=$!
 for _ in $(seq 1 600); do [ -s "$work/room" ] && [ -s "$work/origin" ] && break; sleep 0.5; done
 [ -s "$work/origin" ] || { cat "$out/computer.log"; exit 1; }
 
-# The phone, used as a person would (the UI test allows the photos at iOS's prompt).
+# The phone, used as a person would (the UI test allows the photos at iOS's prompt),
+# its screen taken every few seconds (build/e2e/screens: the App Store's pictures).
+mkdir -p "$out/screens"
+( n=0; while sleep 4; do n=$((n + 1)); xcrun simctl io "$udid" screenshot "$out/screens/$(printf %03d $n).png" >/dev/null 2>&1 || true; done ) &
+screens=$!
 status=0
 TEST_RUNNER_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" TEST_RUNNER_FOLDERSYNC_TEST_ROOM="$(cat "$work/room")" \
   xcodebuild -quiet -project "$here/FolderSync.xcodeproj" -scheme FolderSync -destination "id=$udid" \
   -derivedDataPath "$here/build/derived" -resultBundlePath "$out/ui-test.xcresult" \
   MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test > "$out/ui-test.log" 2>&1 || status=$?
 [ $status -eq 0 ] || { echo "--- UI test"; tail -n 40 "$out/ui-test.log"; }
+kill "$screens" 2>/dev/null || true
 wait "$computer" || status=$?
 data="$(xcrun simctl get_app_container "$udid" app.foldersync data)"
 support="$data/Library/Application Support/FolderSync"

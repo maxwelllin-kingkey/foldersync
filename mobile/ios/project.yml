@@ -32,7 +32,8 @@ targets:
         PRODUCT_MODULE_NAME: FolderSyncApp
         INFOPLIST_FILE: FolderSync/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        TARGETED_DEVICE_FAMILY: "1,2"
+        # iPhone only (an iPad runs it as an iPhone app): the backup is the phone's.
+        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_BITCODE: NO
         CODE_SIGN_STYLE: Automatic
