@@ -38,11 +38,16 @@ enum Core {
 
     // Everything below: on `queue`.
 
+    /// The files kept of the room's folders: the app's Documents, which the
+    /// Files app shows (On My iPhone > FolderSync).
+    static let filesRoot: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+
     static func open() {
         if opened { return }
         var error: NSError?
         let data = support.appendingPathComponent("core", isDirectory: true)
         opened = FoldersyncOpen(data.path, deviceName, version, &error)
+        if opened { _ = FoldersyncSetFilesRoot(filesRoot.path, &error) }
     }
 
     static func acquire() {
@@ -127,6 +132,22 @@ enum Core {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String] ?? []
     }
 
+    static func roomFolders() -> [RoomFolder] {
+        open()
+        return RoomFolder.parse(FoldersyncRoomFolders())
+    }
+
+    static func browse(_ folderID: String, _ dir: String) -> BrowseView {
+        open()
+        return BrowseView(json: FoldersyncBrowse(folderID, dir))
+    }
+
+    static func choose(_ folderID: String, _ path: String, dir: Bool, on: Bool) -> String? {
+        open()
+        var error: NSError?
+        return FoldersyncChoose(folderID, path, dir, on, &error) ? nil : message(error)
+    }
+
     static func saveCrash(_ text: String) {
         open()
         FoldersyncSaveNativeCrash(text)
@@ -152,6 +173,10 @@ struct PhoneState {
     var mobileDataUsed: Int64 = 0
     var mobileDataLimit: Int64 = 0
     var mobileDataOver = false
+    /// The room folders whose chosen files this phone keeps.
+    var kept: [KeptFolder] = []
+    /// Files of the kept folders still on their way, either way.
+    var keptBusy: Int { kept.reduce(0) { $0 + $1.pending + $1.incoming } }
 
     init() {}
 
@@ -175,7 +200,84 @@ struct PhoneState {
             mobileDataLimit = (mobileData["limit"] as? NSNumber)?.int64Value ?? 0
             mobileDataOver = mobileData["over"] as? Bool ?? false
         }
+        kept = (object["files"] as? [[String: Any]] ?? []).map(KeptFolder.init)
     }
+}
+
+/// A room folder this phone keeps chosen files of (foldersync.keptFolder).
+struct KeptFolder: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var path: String
+    var files: Int
+    var pending: Int
+    var incoming: Int
+
+    init(_ object: [String: Any]) {
+        id = object["id"] as? String ?? ""
+        name = object["name"] as? String ?? ""
+        path = object["path"] as? String ?? ""
+        files = object["files"] as? Int ?? 0
+        pending = object["pending"] as? Int ?? 0
+        incoming = object["incoming"] as? Int ?? 0
+    }
+}
+
+/// A folder of the room (foldersync.RoomFolders).
+struct RoomFolder: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var devices: [String]
+    var held: Bool
+    var whole: Bool
+    var chosen: Int
+
+    static func parse(_ json: String) -> [RoomFolder] {
+        guard let data = json.data(using: .utf8),
+              let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        return list.map { object in
+            RoomFolder(id: object["id"] as? String ?? "", name: object["name"] as? String ?? "",
+                       devices: object["devices"] as? [String] ?? [], held: object["held"] as? Bool ?? false,
+                       whole: object["whole"] as? Bool ?? false, chosen: object["chosen"] as? Int ?? 0)
+        }
+    }
+}
+
+/// One level of a room folder as the computers have it (foldersync.Browse).
+struct BrowseView {
+    var ready = false
+    var online = false
+    var held = false
+    var whole = false
+    var items: [BrowseItem] = []
+
+    init() {}
+
+    init(json: String) {
+        guard let data = json.data(using: .utf8),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        ready = object["ready"] as? Bool ?? false
+        online = object["online"] as? Bool ?? false
+        held = object["held"] as? Bool ?? false
+        whole = object["whole"] as? Bool ?? false
+        items = (object["items"] as? [[String: Any]] ?? []).map { item in
+            BrowseItem(name: item["name"] as? String ?? "", path: item["path"] as? String ?? "",
+                       dir: item["dir"] as? Bool ?? false, size: (item["size"] as? NSNumber)?.int64Value ?? 0,
+                       files: item["files"] as? Int ?? 0, chosen: item["chosen"] as? String ?? "none",
+                       here: item["here"] as? Bool ?? false)
+        }
+    }
+}
+
+struct BrowseItem: Identifiable, Hashable {
+    var id: String { path }
+    var name: String
+    var path: String
+    var dir: Bool
+    var size: Int64
+    var files: Int
+    var chosen: String
+    var here: Bool
 }
 
 /// The user's choices.
@@ -186,6 +288,12 @@ enum Prefs {
     static var backup: Bool {
         get { defaults.bool(forKey: "backup") }
         set { defaults.set(newValue, forKey: "backup") }
+    }
+
+    /// Which photos: all of them (automatically), or only those the user picks.
+    static var picking: Bool {
+        get { defaults.bool(forKey: "picking") }
+        set { defaults.set(newValue, forKey: "picking") }
     }
 
     /// Use mobile data too (Wi-Fi only until allowed).
@@ -241,4 +349,9 @@ final class NetworkWatch {
         if !path.isExpensive { return true }
         return Prefs.mobileData && !path.isConstrained && !Core.mobileDataOver
     }
+
+    /// On a network, but one not to use now (mobile data not allowed, or today's limit reached).
+    var held: Bool { connected && !allowed }
+
+    static let heldText = "現在用的是行動數據，連上 Wi-Fi 才會連到電腦"
 }

@@ -5,21 +5,23 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"streaming-cdn-sync/internal/engine"
 )
 
 // defaultMobileDataLimit is a day's mobile data for backing up, until the
 // user picks another.
 const defaultMobileDataLimit = 500_000_000
 
-// dataMeter counts what this phone sends over mobile data each day, against
-// the limit the user set (0: none). The app says which network it is on
-// (SetMetered); the bytes are the sync's own (engine.Status.ServedBytes).
+// dataMeter counts what this phone sends and receives over mobile data each
+// day, against the limit the user set (0: none). The app says which network it
+// is on (SetMetered); the bytes are the sync's own (moved).
 type dataMeter struct {
 	mu      sync.Mutex
 	file    string
 	saved   meterFile
 	metered bool
-	// last: the sync's sent bytes at the last look (it counts from 0 at each start).
+	// last: the sync's moved bytes at the last look (it counts from 0 at each start).
 	last int64
 }
 
@@ -45,9 +47,12 @@ func openMeter(file string) *dataMeter {
 	return m
 }
 
+// moved is what the sync sent and received, in file pieces, since it started.
+func moved(status engine.Status) int64 { return status.ServedBytes + status.FetchedBytes }
+
 func today() string { return time.Now().Format("2006-01-02") }
 
-// note takes in the sync's sent bytes now: what was sent since the last look
+// note takes in the sync's moved bytes now: what moved since the last look
 // counts if the phone is on mobile data.
 func (m *dataMeter) note(served int64) {
 	m.mu.Lock()

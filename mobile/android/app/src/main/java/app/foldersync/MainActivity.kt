@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -35,6 +36,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -109,7 +112,8 @@ class MainActivity : ComponentActivity() {
   fun refresh() = Core.later { refreshNow() }
 
   private fun refreshNow() {
-    val wanted = visible && Photos.ready(this) && Network.allowed(this) && Core.state().room.isNotEmpty()
+    // In front, in a room: synced (the photos, the kept files, and the room's folders to choose from).
+    val wanted = visible && Network.allowed(this) && Core.state().room.isNotEmpty()
     if (wanted && !syncing) {
       Photos.apply(this)
       Core.acquire(this)
@@ -142,10 +146,19 @@ private fun Screen(activity: MainActivity) {
   // Changes outside the sync's state (permissions, settings) redraw too.
   var tick by remember { mutableIntStateOf(0) }
   val scope = rememberCoroutineScope()
-  val reload: () -> Unit = { scope.launch { loaded = withContext(Dispatchers.IO) { Core.state() } } }
+  val look: () -> PhoneState = { Core.state().copy(held = Network.held(activity), pickedWaiting = Picked.waiting(activity)) }
+  val reload: () -> Unit = { scope.launch { loaded = withContext(Dispatchers.IO) { look() } } }
+  // The pages opened from the main one, the last in front.
+  var pages by remember { mutableStateOf(listOf<Page>()) }
+  val go: (Page) -> Unit = { pages = pages + it }
+  val back: () -> Unit = { pages = pages.dropLast(1) }
+  BackHandler(enabled = pages.isNotEmpty(), onBack = back)
   LaunchedEffect(Unit) {
     while (true) {
-      loaded = withContext(Dispatchers.IO) { Core.state() }
+      loaded = withContext(Dispatchers.IO) {
+        Picked.cleanup(activity)
+        look()
+      }
       activity.refresh()
       tick++
       delay(1_000)
@@ -170,13 +183,22 @@ private fun Screen(activity: MainActivity) {
       }
     }
     if (state != null) OpenedLink(activity, state, reload)
-    if (state == null) {
+    val page = pages.lastOrNull()
+    if (state != null && state.room.isEmpty() && page != null) pages = emptyList()
+    if (state != null && page != null && state.room.isNotEmpty()) {
+      when (page) {
+        is Page.Choose -> ChoosePage(state, go, back)
+        is Page.Browse -> BrowsePage(activity, page, go, back)
+        is Page.Local -> LocalPage(activity, page, go, back)
+      }
+    } else if (state == null) {
       // The first look at the sync's state (a moment).
     } else if (state.room.isEmpty()) {
       JoinRoom(activity, reload)
     } else {
       RoomCard(activity, state, reload)
       BackupCard(activity, state, tick)
+      FilesCard(activity, state, go)
       PhoneCard(activity, state, reload)
     }
   }
@@ -260,7 +282,7 @@ private fun JoinRoom(activity: MainActivity, changed: () -> Unit) {
   error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
   OutlinedButton(onClick = { joinWith(code) }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text("加入") }
   Text(
-    "手機只把相片和影片傳到電腦，不會下載電腦上的資料夾；要看房間裡的檔案，加入後可以用網頁版。",
+    "手機把相片和影片傳到電腦（電腦上刪除不會影響手機）；加入後也可以選擇電腦上要同步到手機的檔案。",
     style = MaterialTheme.typography.bodySmall,
   )
 }
@@ -272,8 +294,9 @@ private fun RoomCard(activity: MainActivity, state: PhoneState, changed: () -> U
       Text("房間 ${state.room}", fontWeight = FontWeight.SemiBold)
       Text(
         if (state.connected.isNotEmpty()) "在線上的電腦：" + state.connected.joinToString("、")
-        else if (state.running) "目前沒有電腦在線上。電腦開著 FolderSync 時才能備份。"
-        else "備份進行時會連到房間裡的電腦。",
+        else if (state.held) Network.HELD_TEXT
+        else if (state.running) "目前沒有電腦在線上。電腦開著 FolderSync 時才能備份和同步。"
+        else "備份或同步檔案時會連到房間裡的電腦。",
         modifier = Modifier.testTag("devices"),
       )
       if (state.relayQuota) Text("今天這個網路的中繼額度已用完，只能直接連線。", style = MaterialTheme.typography.bodySmall)
@@ -295,6 +318,16 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
   var backup by remember { mutableStateOf(Prefs.backup(context)) }
   var others by remember { mutableStateOf(Prefs.others(context)) }
   var mobileData by remember { mutableStateOf(Prefs.mobileData(context)) }
+  var picking by remember { mutableStateOf(Prefs.picking(context)) }
+  var pickedNote by remember { mutableStateOf<String?>(null) }
+  val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+    if (uris.isNotEmpty()) Core.later {
+      val copied = Picked.add(context, uris)
+      pickedNote = if (copied == uris.size) "已加入 $copied 個，會傳到電腦" else "加入了 $copied / ${uris.size} 個（有些無法讀取）"
+      activity.settingsChanged()
+    }
+  }
+  val waiting = state.pickedWaiting
   val access = remember(tick) { Photos.access(context) }
   val location = remember(tick) { Photos.locationGranted(context) }
   val allowed = remember(tick) { Network.allowed(context) }
@@ -303,16 +336,41 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
   }
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Setting("自動備份相片和影片", backup, "backup") {
+      Setting("備份相片和影片", backup, "backup") {
         backup = it
         Prefs.setBackup(context, it)
-        if (it && Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
+        if (it && !picking && Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
         activity.settingsChanged()
       }
       if (backup) {
+        Choice("全部（新拍的自動備份）", !picking, "scope-all") {
+          picking = false
+          Prefs.setScope(context, "all")
+          if (Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
+          activity.settingsChanged()
+        }
+        Choice("只傳我選的", picking, "scope-selected") {
+          picking = true
+          Prefs.setScope(context, "selected")
+          activity.settingsChanged()
+        }
+      }
+      if (backup && picking) {
+        Button(
+          onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+          modifier = Modifier.testTag("pick"),
+        ) { Text("選擇相片和影片") }
+        pickedNote?.let { Text(it) }
+        Text(
+          if (waiting > 0) "還有 $waiting 個等待傳到電腦" + if (state.connected.isEmpty()) "（電腦上線時傳送）" else "…"
+          else "選的相片會傳到電腦的「${state.device} 選取的相片」資料夾。",
+          modifier = Modifier.testTag("picked-waiting"),
+        )
+      }
+      if (backup && !picking) {
         when (access) {
           Photos.Access.None -> Notice("需要允許讀取相片和影片才能備份。", "允許") { ask.launch(Photos.permissions()) }
-          Photos.Access.Partial -> Notice("你只允許了部分相片。要全部備份，請在 App 設定的「相片和影片」改成「全部允許」。", "開啟設定") { activity.openAppSettings() }
+          Photos.Access.Partial -> Notice("你只允許了部分相片。要全部備份，請在 App 設定的「相片和影片」改成「全部允許」；或改選「只傳我選的」。", "開啟設定") { activity.openAppSettings() }
           Photos.Access.Full -> {
             if (!location) Notice("沒有「相片位置」權限時，備份的相片會少了拍攝地點。", "允許") {
               ask.launch(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION))
@@ -325,12 +383,14 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
           Prefs.setOthers(context, it)
           activity.settingsChanged()
         }
-        Setting("允許使用行動數據（預設只用 Wi-Fi）", mobileData, "mobile-data") {
-          mobileData = it
-          Prefs.setMobileData(context, it)
-          activity.settingsChanged()
-        }
-        if (mobileData) MobileDataLimit(activity, state)
+      }
+      Setting("允許使用行動數據（預設只用 Wi-Fi）", mobileData, "mobile-data") {
+        mobileData = it
+        Prefs.setMobileData(context, it)
+        activity.settingsChanged()
+      }
+      if (mobileData) MobileDataLimit(activity, state)
+      if (backup || state.kept.isNotEmpty()) {
         Text(
           "有些手機會停掉在背景的 App。如果備份常常停住，請在 App 設定的「電池」改成「不限制」。",
           style = MaterialTheme.typography.bodySmall,
@@ -431,6 +491,14 @@ private fun Setting(label: String, checked: Boolean, tag: String, change: (Boole
     Text(label, Modifier.weight(1f))
     Spacer(Modifier.height(0.dp).padding(start = 8.dp))
     Switch(checked = checked, onCheckedChange = change, modifier = Modifier.testTag(tag))
+  }
+}
+
+@Composable
+private fun Choice(label: String, selected: Boolean, tag: String, choose: () -> Unit) {
+  Row(Modifier.fillMaxWidth().selectable(selected = selected, onClick = choose).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+    RadioButton(selected = selected, onClick = choose)
+    Text(label)
   }
 }
 

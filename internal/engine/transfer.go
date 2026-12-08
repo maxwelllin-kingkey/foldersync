@@ -62,6 +62,8 @@ type transfers struct {
 	served atomic.Int64
 	// servedBytes counts the bytes of those pieces.
 	servedBytes atomic.Int64
+	// fetchedBytes counts the bytes of the pieces other members sent here.
+	fetchedBytes atomic.Int64
 	// links: storage links members sent, by file id; linkWaits: downloads waiting for one.
 	links     map[string]*cloudSource
 	linkWaits map[string]chan *cloudSource
@@ -457,6 +459,9 @@ func (t *transfers) requestPiece(ctx context.Context, peer *peerState, fileID st
 	}
 	select {
 	case result := <-waiting.done:
+		if result.err == nil {
+			t.fetchedBytes.Add(int64(len(result.data)))
+		}
 		return result.data, result.err
 	case <-time.After(pieceTimeout):
 		_ = peer.peer.SendControl(map[string]any{"t": "piece-cancel", "requestId": requestID})

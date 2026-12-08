@@ -2,7 +2,8 @@ import XCTest
 
 /// The simulator test's phone (e2e.sh): the app joins the stand-in
 /// computer's room, photo access is allowed as a person would (iOS's own
-/// prompt), and the photos are backed up.
+/// prompt), the photos are backed up, and a file of the computer's folder
+/// chosen comes to the iPhone.
 final class BackupUITests: XCTestCase {
     func testBacksUpPhotos() throws {
         let environment = ProcessInfo.processInfo.environment
@@ -41,5 +42,23 @@ final class BackupUITests: XCTestCase {
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.lifetime = .keepAlways
         add(screenshot)
+
+        // A file of the computer's folder chosen: it comes to the iPhone (e2e.sh
+        // looks for it in the app's Documents), the rest of the folder not.
+        let choose = app.buttons["choose-files"]
+        for _ in 0..<8 where !choose.exists { app.swipeUp() }
+        XCTAssertTrue(choose.waitForExistence(timeout: 10), "no way to choose files")
+        choose.tap()
+        let folder = app.buttons["room-folder-share"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 60), "the computer's folder is not listed")
+        folder.tap()
+        let check = app.buttons["check-notes.txt"]
+        XCTAssertTrue(check.waitForExistence(timeout: 60), "the computer's files are not listed")
+        check.tap()
+        let here = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "已在 iPhone 上")).firstMatch
+        XCTAssertTrue(here.waitForExistence(timeout: 120), "the chosen file did not come to the iPhone")
+        let chosen = XCTAttachment(screenshot: app.screenshot())
+        chosen.lifetime = .keepAlways
+        add(chosen)
     }
 }

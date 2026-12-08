@@ -13,8 +13,17 @@ enum Backup {
     static let nightTask = "app.foldersync.night"
     static let continuedTask = "app.foldersync.continued"
 
-    /// Backing up is on and can work (every photo may be read).
-    static var ready: Bool { Prefs.backup && PhotoBackup.authorization == .authorized }
+    /// Backing up is on and can work (every photo may be read, or those the user allowed).
+    static var ready: Bool { Prefs.backup && PhotoBackup.readable }
+
+    /// Files kept of the room's folders (a folder of them in the files root).
+    static var keepsFiles: Bool {
+        let entries = (try? FileManager.default.contentsOfDirectory(at: Core.filesRoot, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        return entries.contains { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true && !$0.lastPathComponent.hasPrefix(".") && $0.lastPathComponent != "Inbox" }
+    }
+
+    /// Something to sync: the photos, or kept files.
+    static var anything: Bool { ready || keepsFiles }
 
     enum Outcome {
         case done, stopped, noComputer, notReady, noNetwork
@@ -22,10 +31,11 @@ enum Backup {
 
     /// Holds the sync with the photo folder set, if a room is; false if not.
     private static func acquire() async -> Bool {
-        await Core.run {
+        let photos = ready
+        return await Core.run {
             let state = Core.state()
             guard !state.room.isEmpty else { return false }
-            _ = Core.setPhotoFolders(PhotoBackup.shared.folderJSON(device: state.device))
+            if photos { _ = Core.setPhotoFolders(PhotoBackup.shared.folderJSON(device: state.device)) }
             Core.acquire()
             return true
         }
@@ -37,11 +47,13 @@ enum Backup {
     }
 
     /// One background run of at most `seconds`: copies photos out and syncs
-    /// until every photo is on a computer, no computer is in reach, nothing
-    /// moves for two minutes, the time is up, or `stop` says so.
+    /// until every photo is on a computer and the kept files are in step, no
+    /// computer is in reach, nothing moves for two minutes, the time is up,
+    /// or `stop` says so.
     static func run(seconds: TimeInterval, stop: @escaping () -> Bool = { false },
                     report: ((PhotoBackup.Counts) -> Void)? = nil) async -> Outcome {
-        guard ready else { return .notReady }
+        guard anything else { return .notReady }
+        let photos = ready
         await NetworkWatch.shared.settle()
         guard NetworkWatch.shared.allowed else { return .noNetwork }
         guard await acquire() else { return .notReady }
@@ -49,21 +61,23 @@ enum Backup {
         let deadline = started.addingTimeInterval(seconds)
         var lastDevice = started
         var lastMoved = started
-        var moved = (-1, Int64(-1))
+        var moved = (-1, Int64(-1), -1)
         var outcome = Outcome.stopped
         while !stop() {
-            let counts = await PhotoBackup.shared.step(network: NetworkWatch.shared.allowed, deadline: deadline)
+            let counts = photos ? await PhotoBackup.shared.step(network: NetworkWatch.shared.allowed, deadline: deadline) : PhotoBackup.Counts()
             report?(counts)
-            if counts.pending == 0 && counts.staged == 0 {
+            let state = await Core.run { Core.state() }
+            // Kept files: done once the computers have had time to say what changed.
+            let keptDone = state.kept.isEmpty || (state.keptBusy == 0 && Date().timeIntervalSince(started) > 20)
+            if counts.pending == 0 && counts.staged == 0 && keptDone {
                 outcome = .done
                 break
             }
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            let state = await Core.run { Core.state() }
             let now = Date()
             if !state.connected.isEmpty { lastDevice = now }
-            if counts.done != moved.0 || state.served != moved.1 {
-                moved = (counts.done, state.served)
+            if counts.done != moved.0 || state.served != moved.1 || state.keptBusy != moved.2 {
+                moved = (counts.done, state.served, state.keptBusy)
                 lastMoved = now
             }
             if now.timeIntervalSince(lastDevice) > 60 {
@@ -84,16 +98,24 @@ enum Backup {
     /// work, copying photos out as they come, until the task is cancelled.
     static func foreground(report: @escaping (PhotoBackup.Counts) -> Void) async {
         var holding = false
+        var photos = false
         while !Task.isCancelled {
-            let wanted = ready && NetworkWatch.shared.allowed
+            // In front, in a room: synced (the photos, the kept files, and the room's folders to choose from).
+            let wanted = NetworkWatch.shared.allowed
+            if holding && ready != photos {
+                // Backing up turned on or off: the photo folder set again.
+                await release()
+                holding = false
+            }
             if wanted && !holding {
+                photos = ready
                 holding = await acquire()
-                PhotoBackup.shared.observe()
+                if photos { PhotoBackup.shared.observe() }
             } else if !wanted && holding {
                 await release()
                 holding = false
             }
-            if holding {
+            if holding && photos {
                 report(await PhotoBackup.shared.step(network: true, deadline: Date().addingTimeInterval(20)))
             } else {
                 report(await PhotoBackup.shared.counts())
@@ -130,7 +152,7 @@ enum Backup {
 
     /// Asks iOS for the background runs (or stops asking, with backing up off).
     static func schedule() {
-        guard ready else {
+        guard anything else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: refreshTask)
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: nightTask)
             return

@@ -2,8 +2,9 @@
 // with gomobile (Java class foldersync.Foldersync, Swift FoldersyncStart and
 // so on). A phone backs up its photos to the computers of its room: each
 // photo folder is a send-only folder (engine.AccessSend), and the phone takes
-// in none of the computers' folders (app.Config.SendOnly); the room's files
-// are browsed on demand in the web version.
+// in none of the computers' folders as a whole (app.Config.SendOnly): it
+// keeps only the files and folders of them it chooses (files.go), synced
+// both ways.
 //
 // The app calls Start when it may sync (in the foreground, or a background
 // run the system allowed, on a network the user allows), polls State, and
@@ -69,6 +70,7 @@ func Start() error {
 		return errors.New("FolderSync has not been opened")
 	}
 	if !running {
+		forgetMissing(runner, dir)
 		meter.restarted()
 		runner.Start()
 		running, openedAt = true, time.Now()
@@ -158,7 +160,7 @@ func Stop() {
 	mu.Lock()
 	defer mu.Unlock()
 	if runner != nil && running {
-		meter.note(runner.State().Sync.ServedBytes)
+		meter.note(moved(runner.State().Sync))
 		runner.Stop()
 		running = false
 	}
@@ -410,9 +412,13 @@ func State() string {
 	}
 	folders := sendFolders(r.Config().Folders)
 	out.Photos.Progress = backup.progress(folders)
+	if isRunning {
+		adoptNew(r)
+	}
+	out.Files = keptFolders(r.Config(), state.Sync)
 	out.Served = state.Sync.Served
 	if isRunning {
-		meter.note(state.Sync.ServedBytes)
+		meter.note(moved(state.Sync))
 	}
 	out.MobileData = meter.state()
 	if isRunning && backup.shouldRecheck(out.Photos.Progress, len(out.Connected) > 0, out.Served) {
@@ -443,6 +449,8 @@ type phoneState struct {
 	RelayLimit   int64            `json:"relayLimit"`
 	RelayQuota   bool             `json:"relayQuota,omitempty"`
 	Network      app.NetworkState `json:"network"`
+	// Files: the room folders this phone keeps files of (synced both ways).
+	Files []keptFolder `json:"files"`
 	// Served counts the photo pieces sent while running: whether a run moves on.
 	Served     int64      `json:"served"`
 	MobileData mobileData `json:"mobileData"`
@@ -453,7 +461,7 @@ type phoneState struct {
 }
 
 // SetMetered says whether the phone is on mobile data now (what is sent
-// then counts against the day's limit). Call it when the network changes.
+// or received then counts against the day's limit). Call it when the network changes.
 func SetMetered(metered bool) {
 	mu.Lock()
 	m := meter
@@ -463,7 +471,7 @@ func SetMetered(metered bool) {
 	}
 }
 
-// SetMobileDataLimit sets how many bytes a day backing up may send over
+// SetMobileDataLimit sets how many bytes a day syncing may move over
 // mobile data (0: no limit).
 func SetMobileDataLimit(limit int64) {
 	mu.Lock()

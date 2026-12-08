@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"streaming-cdn-sync/internal/app"
+	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/testroom"
 )
 
@@ -26,6 +27,11 @@ import (
 // as n files have arrived (and fails if they have not in time);
 // FOLDERSYNC_PHONE_EXPECT_DIR, as soon as an exact copy of each file in that
 // folder has.
+//
+// FOLDERSYNC_PHONE_SHARE=path shares that folder (named after it) with the
+// room, for trying the phone's choice of files to keep; and
+// FOLDERSYNC_PHONE_LINGER=seconds stays that long once the files expected
+// have arrived (for the phone to choose some).
 //
 //	FOLDERSYNC_PHONE_DIR=… FOLDERSYNC_PHONE_ROOM_FILE=… go test ./mobile -run TestComputerForPhone -v -timeout 60m
 func TestComputerForPhone(t *testing.T) {
@@ -46,6 +52,9 @@ func TestComputerForPhone(t *testing.T) {
 		config.Room = app.NewRoomCode()
 	}
 	config.DeviceName, config.AcceptRoot = "Test computer", received
+	if share := os.Getenv("FOLDERSYNC_PHONE_SHARE"); share != "" && len(config.Folders) == 0 {
+		config.Folders = []engine.FolderConfig{{ID: "phoneShare01", Name: filepath.Base(share), Path: share}}
+	}
 	if origin := os.Getenv("FOLDERSYNC_PHONE_ORIGIN"); origin != "" {
 		config.Origin = origin
 	}
@@ -58,6 +67,13 @@ func TestComputerForPhone(t *testing.T) {
 		}
 	}
 	expect, _ := strconv.Atoi(os.Getenv("FOLDERSYNC_PHONE_EXPECT"))
+	linger, _ := strconv.Atoi(os.Getenv("FOLDERSYNC_PHONE_LINGER"))
+	done := func() {
+		if linger > 0 {
+			t.Logf("all arrived; staying %d s", linger)
+			time.Sleep(time.Duration(linger) * time.Second)
+		}
+	}
 	expectDir := os.Getenv("FOLDERSYNC_PHONE_EXPECT_DIR")
 	if err := config.Save(data); err != nil {
 		t.Fatal(err)
@@ -90,9 +106,11 @@ func TestComputerForPhone(t *testing.T) {
 			last = line
 		}
 		if expect > 0 && files >= expect {
+			done()
 			return
 		}
 		if expectDir != "" && len(missing(expectDir, received)) == 0 {
+			done()
 			return
 		}
 	}

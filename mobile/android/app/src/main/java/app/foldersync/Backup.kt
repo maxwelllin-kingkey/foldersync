@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit
 object Backup {
   private const val PERIODIC = "backup-periodic"
   private const val NEW_PHOTOS = "backup-new-photos"
+  private const val FILES_CHANGED = "files-changed"
 
   private fun constraints(context: Context) =
     Constraints.Builder()
@@ -33,7 +34,7 @@ object Backup {
   /** Sets the background runs up for the current settings (or removes them). */
   fun schedule(context: Context) {
     val work = WorkManager.getInstance(context)
-    if (!Photos.ready(context)) {
+    if (!Photos.anything(context)) {
       work.cancelUniqueWork(PERIODIC)
       work.cancelUniqueWork(NEW_PHOTOS)
       return
@@ -42,7 +43,8 @@ object Backup {
       PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
       PeriodicWorkRequestBuilder<BackupWorker>(15, TimeUnit.MINUTES).setConstraints(constraints(context)).build(),
     )
-    watchNewPhotos(context, ExistingWorkPolicy.REPLACE)
+    if (Photos.ready(context) && !Prefs.picking(context)) watchNewPhotos(context, ExistingWorkPolicy.REPLACE)
+    else work.cancelUniqueWork(NEW_PHOTOS)
   }
 
   /** One run that waits for the next added photo or video. */
@@ -61,6 +63,16 @@ object Backup {
     )
   }
 
+  /** A run shortly after a kept file changed outside the app (in the system's Files app). */
+  fun soon(context: Context) {
+    WorkManager.getInstance(context).enqueueUniqueWork(
+      FILES_CHANGED, ExistingWorkPolicy.KEEP,
+      OneTimeWorkRequestBuilder<BackupWorker>().setConstraints(constraints(context))
+        // A burst of changes (a folder copied in) is one run.
+        .setInitialDelay(10, TimeUnit.SECONDS).build(),
+    )
+  }
+
   fun isNewPhotosRun(tags: Set<String>) = NEW_PHOTOS in tags
 }
 
@@ -68,7 +80,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
   override suspend fun doWork(): Result {
     val context = applicationContext
     try {
-      if (!Photos.ready(context) || !Network.allowed(context)) return Result.success()
+      if (!Photos.anything(context) || !Network.allowed(context)) return Result.success()
       Core.open(context)
       if (Core.state().room.isEmpty()) return Result.success()
       Photos.apply(context)
@@ -77,22 +89,24 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         val started = System.currentTimeMillis()
         var lastDevice = started
         var lastMoved = started
-        var moved = Pair(-1, -1L)
+        var moved = Triple(-1, -1L, -1)
         while (!isStopped) {
           delay(3_000)
           val now = System.currentTimeMillis()
+          Picked.cleanup(context)
           val state = Core.state()
           if (state.connected.isNotEmpty()) lastDevice = now
-          if (Pair(state.backed, state.served) != moved) {
-            moved = Pair(state.backed, state.served)
+          if (Triple(state.backed, state.served, state.keptBusy) != moved) {
+            moved = Triple(state.backed, state.served, state.keptBusy)
             lastMoved = now
           }
           when {
             // Nothing sent or confirmed for 2 minutes (the sync has asked the
             // computers again by then): the next run tries again.
             now - lastMoved > 120_000 -> break
-            // Done: every photo is on a computer (after the computers have said what they have).
-            now - started > 20_000 && state.pending == 0 -> break
+            // Done: every photo is on a computer, and the kept files are in step
+            // (after the computers have said what they have).
+            now - started > 20_000 && state.pending == 0 && state.keptBusy == 0 -> break
             // No computer in reach for a minute: the next run tries again.
             now - lastDevice > 60_000 -> break
             // The system allows about 10 minutes.
@@ -106,7 +120,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
       return Result.success()
     } finally {
       // The next added photo wakes the app again (this run is the one that was waiting).
-      if (Backup.isNewPhotosRun(tags) && Photos.ready(context)) {
+      if (Backup.isNewPhotosRun(tags) && Photos.ready(context) && !Prefs.picking(context)) {
         Backup.watchNewPhotos(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
       }
     }

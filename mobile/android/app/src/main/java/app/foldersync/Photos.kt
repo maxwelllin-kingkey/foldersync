@@ -18,6 +18,11 @@ object Prefs {
   fun backup(context: Context) = prefs(context).getBoolean("backup", false)
   fun setBackup(context: Context, on: Boolean) = prefs(context).edit().putBoolean("backup", on).apply()
 
+  /** Which photos: "all" of them (automatically), or only those the user picks ("selected"). */
+  fun scope(context: Context) = prefs(context).getString("scope", "all") ?: "all"
+  fun setScope(context: Context, scope: String) = prefs(context).edit().putString("scope", scope).apply()
+  fun picking(context: Context) = scope(context) == "selected"
+
   /** Also Pictures and Movies (screenshots, screen recordings, saved images), not only the camera's DCIM. */
   fun others(context: Context) = prefs(context).getBoolean("others", true)
   fun setOthers(context: Context, on: Boolean) = prefs(context).edit().putBoolean("others", on).apply()
@@ -45,6 +50,11 @@ object Network {
   fun unmetered(capabilities: NetworkCapabilities) =
     capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
       Build.VERSION.SDK_INT >= 30 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED)
+
+  /** On a network, but one not to use (mobile data not allowed, or the day's limit reached). */
+  fun held(context: Context): Boolean = connected(context) && !allowed(context)
+
+  const val HELD_TEXT = "現在用的是行動數據，連上 Wi-Fi 才會連到電腦（或在首頁允許使用行動數據）。"
 
   fun connected(context: Context): Boolean {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -85,8 +95,12 @@ object Photos {
   /** Without it, the copies lose where each photo was taken. */
   fun locationGranted(context: Context) = granted(context, Manifest.permission.ACCESS_MEDIA_LOCATION)
 
-  /** Backing up is on and can work (all photos may be read). */
-  fun ready(context: Context) = Prefs.backup(context) && access(context) == Access.Full
+  /** Backing up is on and can work: all photos may be read, or only the picked ones are sent (no access needed). */
+  fun ready(context: Context) = Prefs.backup(context) && (Prefs.picking(context) || access(context) == Access.Full)
+
+  /** Something to sync in the background: the photos, or files kept of the room's folders. */
+  fun anything(context: Context) =
+    ready(context) || Core.filesRoot(context).listFiles()?.any { it.isDirectory } == true
 
   /**
    * Tells the sync which folders to back up: the camera's (DCIM) and, if
@@ -96,8 +110,13 @@ object Photos {
   fun apply(context: Context): String? {
     val folders = JSONArray()
     // With some photos allowed, the others are out of sight, not deleted.
-    Core.setPhotosComplete(access(context) == Access.Full)
-    if (ready(context)) {
+    Core.setPhotosComplete(access(context) == Access.Full && !Prefs.picking(context))
+    if (ready(context) && Prefs.picking(context)) {
+      // Only the picked ones: their copies, as a folder of their own.
+      val name = Core.state().device.ifEmpty { Core.deviceName(context) }
+      val picked = Picked.folder(context).also { it.mkdirs() }
+      folders.put(JSONObject().put("name", "$name 選取的相片").put("path", picked.path).put("key", "picked"))
+    } else if (ready(context)) {
       val name = Core.state().device.ifEmpty { Core.deviceName(context) }
       val wanted = mutableListOf(Environment.DIRECTORY_DCIM to "$name 相機")
       if (Prefs.others(context)) {

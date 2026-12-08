@@ -101,7 +101,7 @@ func (e *Engine) deleteLocal(folder *folderState, tombstone index.Entry) error {
 			if !e.unchangedOnDisk(folder, local) {
 				return nil
 			}
-			trash := filepath.Join(trashRoot(folder.config.Path), time.Now().Format("20060102-150405"), filepath.FromSlash(local.Path))
+			trash := filepath.Join(trashRoot(folder.config.Path), time.Now().Format(TrashStamp), filepath.FromSlash(local.Path))
 			if err := os.MkdirAll(filepath.Dir(trash), 0o755); err != nil {
 				return err
 			}
@@ -125,6 +125,9 @@ func (e *Engine) deleteLocal(folder *folderState, tombstone index.Entry) error {
 // folder's own drive, so a deletion is a rename, never a copy that fills the
 // app's drive (owner, 2026-12-02). Before 0.6.7 it was StateDir	rash.
 const TrashDir = ".drop-sync-trash"
+
+// TrashStamp names the trash's folder of one moment's deletions (a time format).
+const TrashStamp = "20060102-150405"
 
 func trashRoot(folder string) string { return filepath.Join(folder, TrashDir) }
 

@@ -50,7 +50,8 @@ const (
 func (f *folderState) takes(entry index.Entry) bool {
 	switch f.config.Access {
 	case "":
-		return true
+		// All of it, or only the files and folders chosen of it (a phone).
+		return f.index.Allowed(entry.Path)
 	case AccessEdit:
 		// New versions of the shared files only: nothing deleted, nothing added.
 		return !entry.Deleted && f.index.Allowed(entry.Path)
@@ -113,6 +114,8 @@ type peerState struct {
 	have map[string]*holding
 	// web: a web page, not a computer running the app.
 	web bool
+	// offers: the folders it syncs (id → name), whether this device has them or not.
+	offers map[string]string
 }
 
 // Engine is one device's sync.
@@ -129,6 +132,8 @@ type Engine struct {
 	changed chan string
 	saves   chan string
 	cloud   *cloudState
+	// listings: what the others hold of the folders someone looks through (Browse).
+	listings map[string]*listing
 
 	// loops are the engine's own goroutines (saving, sending, transfers,
 	// storage, each folder's watcher); Run waits for them after its context
@@ -257,7 +262,7 @@ func (e *Engine) OnPeerReady(peer *room.Peer) {
 		return // a web member: chat and files are the web Drop's business
 	}
 	e.mu.Lock()
-	e.peers[peer.ID] = &peerState{peer: peer, folders: map[string]bool{}, roots: map[string]bool{}, have: map[string]*holding{}}
+	e.peers[peer.ID] = &peerState{peer: peer, folders: map[string]bool{}, roots: map[string]bool{}, have: map[string]*holding{}, offers: map[string]string{}}
 	e.mu.Unlock()
 	e.sendFolders(peer)
 }
@@ -346,6 +351,14 @@ func (e *Engine) onFolders(state *peerState, packet syncFolders) {
 	e.mu.Lock()
 	first := state.device == ""
 	state.device, state.name, state.web = packet.Device, packet.DeviceName, packet.Web
+	state.offers = map[string]string{}
+	if !packet.Web {
+		for _, info := range packet.Folders {
+			if info.FolderID != "" && len(info.FolderID) <= 64 && info.Access == "" {
+				state.offers[info.FolderID] = info.Name
+			}
+		}
+	}
 	e.mu.Unlock()
 	// Another computer of the room (never a web page) gets the storage settings.
 	if first && !packet.Web && e.config.CloudOffer != nil {
@@ -471,8 +484,14 @@ func (e *Engine) sendIndex(state *peerState, folderID string, since uint64) {
 }
 
 func (e *Engine) onIndex(state *peerState, packet syncIndex) {
+	e.mu.Lock()
+	device := state.device
+	e.mu.Unlock()
+	e.noteListing(device, packet)
 	folder := e.folder(packet.FolderID)
-	if folder == nil || state.device == "" {
+	if folder == nil || state.device == "" || e.rootMissing(folder) {
+		// A folder that is gone takes nothing in (nothing marked seen: all
+		// of it comes again once the folder is back).
 		return
 	}
 	for _, entry := range packet.Entries {

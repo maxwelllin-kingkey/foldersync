@@ -1,4 +1,5 @@
 import Photos
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -14,6 +15,7 @@ struct ContentView: View {
                     } else {
                         RoomSection(state: state)
                         BackupSection(state: state)
+                        FilesSection(state: state)
                         PhoneSection(state: state)
                     }
                 } else {
@@ -121,7 +123,7 @@ private struct JoinSection: View {
         } header: {
             Text("加入房間")
         } footer: {
-            Text("在電腦的 FolderSync 設定（或網頁版的「手機掃描加入」）會看到房間的 QR code：用 iPhone 的相機掃描就會開啟 FolderSync 並加入，或在這裡掃描、輸入房間代碼。iPhone 只把相片和影片傳到電腦，不會下載電腦上的資料夾；要看房間裡的檔案，加入後可以用網頁版。")
+            Text("在電腦的 FolderSync 設定（或網頁版的「手機掃描加入」）會看到房間的 QR code：用 iPhone 的相機掃描就會開啟 FolderSync 並加入，或在這裡掃描、輸入房間代碼。iPhone 把相片和影片傳到電腦（電腦上刪除不會影響 iPhone）；加入後也可以選擇電腦上要同步到 iPhone 的檔案。")
         }
     }
 }
@@ -132,11 +134,16 @@ private struct RoomSection: View {
     let state: PhoneState
     @State private var confirmLeave = false
 
+    private var devicesText: String {
+        _ = model.network
+        if !state.connected.isEmpty { return "在線上的電腦：" + state.connected.joined(separator: "、") }
+        if NetworkWatch.shared.held { return NetworkWatch.heldText + "（或在下方允許使用行動數據）。" }
+        return state.running ? "目前沒有電腦在線上。電腦開著 FolderSync 時才能備份和同步。" : "備份或同步檔案時會連到房間裡的電腦。"
+    }
+
     var body: some View {
         Section("房間 \(state.room)") {
-            Text(state.connected.isEmpty
-                ? (state.running ? "目前沒有電腦在線上。電腦開著 FolderSync 時才能備份。" : "備份進行時會連到房間裡的電腦。")
-                : "在線上的電腦：" + state.connected.joined(separator: "、"))
+            Text(devicesText)
                 .accessibilityIdentifier("devices")
             if state.relayQuota {
                 Text("今天這個網路的中繼額度已用完，只能直接連線。").font(.footnote)
@@ -156,28 +163,55 @@ private struct BackupSection: View {
     @EnvironmentObject var model: AppModel
     let state: PhoneState
     @State private var continuing = false
+    @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
         Section {
-            Toggle("自動備份相片和影片", isOn: Binding(get: { model.backup }, set: { model.setBackup($0) }))
+            Toggle("備份相片和影片", isOn: Binding(get: { model.backup }, set: { model.setBackup($0) }))
                 .accessibilityIdentifier("backup")
             if model.backup {
+                Picker("要備份的相片", selection: Binding(get: { model.picking }, set: { model.setPicking($0) })) {
+                    Text("全部").tag(false)
+                    Text("只傳我選的").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("scope")
                 switch model.authorization {
                 case .notDetermined:
                     Notice(text: "需要允許取用相片才能備份。", action: "允許") { model.requestPhotos() }
                 case .limited:
-                    Notice(text: "你只允許了部分相片。要全部備份，請到「設定」>「FolderSync」>「照片」改成「完整取用」。", action: "開啟設定") { openSettings() }
+                    if model.picking {
+                        Text("FolderSync 只看得到你允許的相片，會把這些傳到電腦。")
+                        Button("選擇相片和影片") { model.pickLimited() }
+                            .accessibilityIdentifier("pick")
+                    } else {
+                        Notice(text: "你只允許了部分相片，只會備份這些。要全部備份，請到「設定」>「FolderSync」>「照片」改成「完整取用」。", action: "開啟設定") { openSettings() }
+                    }
+                    progress
                 case .authorized:
+                    if model.picking {
+                        PhotosPicker(selection: $picked, matching: .any(of: [.images, .videos]), photoLibrary: .shared()) {
+                            Text("選擇相片和影片")
+                        }
+                        .accessibilityIdentifier("pick")
+                        .onChange(of: picked) { _, items in
+                            let ids = items.compactMap(\.itemIdentifier)
+                            if !ids.isEmpty { PhotoBackup.shared.choose(ids) }
+                            picked = []
+                        }
+                    }
                     progress
                 default:
-                    Notice(text: "需要允許取用相片才能備份：請到「設定」>「FolderSync」>「照片」改成「完整取用」。", action: "開啟設定") { openSettings() }
+                    Notice(text: "需要允許取用相片才能備份：請到「設定」>「FolderSync」>「照片」允許取用。", action: "開啟設定") { openSettings() }
                 }
-                Toggle("允許使用行動數據（預設只用 Wi-Fi）", isOn: Binding(get: { model.mobileData }, set: { model.setMobileData($0) }))
-                    .accessibilityIdentifier("mobile-data")
-                if model.mobileData {
-                    MobileDataLimit(state: state)
-                }
-                if Backup.canContinue && model.authorization == .authorized && model.counts.pending > 0 && state.running {
+            }
+            Toggle("允許使用行動數據（預設只用 Wi-Fi）", isOn: Binding(get: { model.mobileData }, set: { model.setMobileData($0) }))
+                .accessibilityIdentifier("mobile-data")
+            if model.mobileData {
+                MobileDataLimit(state: state)
+            }
+            if model.backup {
+                if Backup.canContinue && PhotoBackup.readable && model.counts.pending > 0 && state.running {
                     Button(continuing ? "離開 App 後會繼續備份" : "離開 App 後繼續備份") {
                         continuing = Backup.continueInBackground()
                     }
@@ -187,14 +221,14 @@ private struct BackupSection: View {
         } header: {
             Text("備份")
         } footer: {
-            Text("打開 FolderSync 時會立刻備份；在背景時由 iPhone 安排時間（例如夜間充電時）。想更即時，可以在「捷徑」App 的「自動化」加入「備份相片」（例如接上電源或到家時）。備份的是原始相片和影片。")
+            Text("打開 FolderSync 時會立刻備份；在背景時由 iPhone 安排時間（例如夜間充電時）。想更即時，可以在「捷徑」App 的「自動化」加入「備份相片」（例如接上電源或到家時）。備份的是原始相片和影片；電腦上刪除不會影響 iPhone。")
         }
     }
 
     @ViewBuilder private var progress: some View {
         let counts = model.counts
         if counts.total > 0 {
-            Text("已備份 \(counts.done) / \(counts.total) 個").accessibilityIdentifier("progress")
+            Text((model.picking ? "已傳 " : "已備份 ") + "\(counts.done) / \(counts.total) 個").accessibilityIdentifier("progress")
             ProgressView(value: Double(counts.done), total: Double(counts.total))
         }
         if counts.pending > 0 {

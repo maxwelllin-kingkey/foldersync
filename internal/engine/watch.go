@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"os"
 	"reflect"
 	"time"
 
@@ -52,7 +53,21 @@ func (e *Engine) startFolder(ctx context.Context, state *folderState) {
 	})
 }
 
+// rootMissing: the folder itself is gone (a drive taken out, the folder
+// deleted or moved away). Its files are then not taken as deleted, one by
+// one, on every other device: nothing is scanned until it is back.
+func (e *Engine) rootMissing(state *folderState) bool {
+	if info, err := os.Stat(state.config.Path); err == nil && info.IsDir() {
+		return false
+	}
+	e.logger.Warn("the folder is missing; not scanned", "folder", state.config.Name)
+	return true
+}
+
 func (e *Engine) fullScan(state *folderState) {
+	if e.rootMissing(state) {
+		return
+	}
 	result, err := state.index.Scan(state.config.Path, e.config.DeviceID, e.config.DeviceName, e.config.Settle)
 	if err != nil {
 		e.logger.Warn("scan failed", "folder", state.config.Name, "err", err)
@@ -64,6 +79,9 @@ func (e *Engine) fullScan(state *folderState) {
 }
 
 func (e *Engine) checkPaths(state *folderState, paths []string) {
+	if e.rootMissing(state) {
+		return
+	}
 	result := state.index.ScanPaths(state.config.Path, paths, e.config.DeviceID, e.config.DeviceName, e.config.Settle)
 	e.afterScan(state, result, paths)
 }

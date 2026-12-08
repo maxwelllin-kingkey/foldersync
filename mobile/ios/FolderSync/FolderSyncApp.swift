@@ -1,6 +1,7 @@
 import Foldersync
 import MetricKit
 import Photos
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -56,6 +57,7 @@ final class AppModel: ObservableObject {
     @Published var network = 0
     @Published var backup = Prefs.backup
     @Published var mobileData = Prefs.mobileData
+    @Published var picking = Prefs.picking
     /// A room's QR code link the app was opened with, until handled.
     @Published var opened: String?
     private var poll: Task<Void, Never>?
@@ -115,6 +117,22 @@ final class AppModel: ObservableObject {
             }
         }
         Backup.schedule()
+    }
+
+    func setPicking(_ on: Bool) {
+        picking = on
+        Prefs.picking = on
+        if !on && PhotoBackup.authorization == .notDetermined { requestPhotos() }
+        Backup.schedule()
+    }
+
+    /// With some photos allowed: the system's picker of which.
+    func pickLimited() {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = scene.keyWindow?.rootViewController else { return }
+        var top = root
+        while let shown = top.presentedViewController { top = shown }
+        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top)
     }
 
     func setMobileData(_ on: Bool) {

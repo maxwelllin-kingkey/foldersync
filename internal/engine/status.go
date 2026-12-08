@@ -13,9 +13,11 @@ type Status struct {
 	RelayLimit int64       `json:"relayLimit"`
 	Cloud      CloudStatus `json:"cloud"`
 	// Served counts the file pieces sent to other devices since the engine
-	// started, ServedBytes their bytes.
-	Served      int64 `json:"served"`
-	ServedBytes int64 `json:"servedBytes"`
+	// started, ServedBytes their bytes; FetchedBytes, the bytes of the pieces
+	// they sent here.
+	Served       int64 `json:"served"`
+	ServedBytes  int64 `json:"servedBytes"`
+	FetchedBytes int64 `json:"fetchedBytes"`
 }
 
 // DeviceStatus is one connected device.
@@ -40,6 +42,7 @@ func (e *Engine) Status() Status {
 	status.RelayUsed, status.RelayLimit = e.config.Relay.Usage()
 	status.Cloud = e.cloudStatus()
 	status.Served, status.ServedBytes = e.transfers.served.Load(), e.transfers.servedBytes.Load()
+	status.FetchedBytes = e.transfers.fetchedBytes.Load()
 	for _, peer := range e.syncPeers() {
 		e.mu.Lock()
 		name := peer.name
@@ -78,7 +81,10 @@ func (e *Engine) Status() Status {
 func (e *Engine) Folders() []FolderConfig {
 	list := []FolderConfig{}
 	for _, folder := range e.folderList() {
-		list = append(list, folder.config)
+		folder.mu.Lock()
+		config := folder.config
+		folder.mu.Unlock()
+		list = append(list, config)
 	}
 	return list
 }

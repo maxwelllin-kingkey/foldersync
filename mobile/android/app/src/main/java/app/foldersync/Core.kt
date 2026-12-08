@@ -38,9 +38,14 @@ object Core {
     synchronized(this) {
       if (opened) return
       Foldersync.open(File(context.filesDir, "foldersync").path, deviceName(context), BuildConfig.VERSION_NAME)
+      // The files kept of the room's folders (the app's document provider shows them in Files).
+      Foldersync.setFilesRoot(filesRoot(context).path)
       opened = true
     }
   }
+
+  /** Where the files chosen of the room's folders are kept (FilesProvider's root). */
+  fun filesRoot(context: Context) = File(context.filesDir, "files")
 
   /** The phone's name as its owner set it (Settings → About), else its model. */
   fun deviceName(context: Context): String =
@@ -95,6 +100,15 @@ object Core {
   /** The photo folders show every photo (all photos allowed): one gone was deleted. */
   fun setPhotosComplete(complete: Boolean) = runCatching { Foldersync.setPhotosComplete(complete) }
   fun saveCrash(text: String) = Foldersync.saveNativeCrash(text)
+  /** Photo copies a computer now has in full (the picked ones' copies can go). */
+  fun delivered(): List<String> = runCatching {
+    val list = org.json.JSONArray(Foldersync.delivered())
+    List(list.length()) { list.getString(it) }
+  }.getOrDefault(emptyList())
+
+  fun roomFolders(): List<RoomFolder> = runCatching { RoomFolder.parse(Foldersync.roomFolders()) }.getOrDefault(emptyList())
+  fun browse(folderId: String, dir: String): BrowseView = runCatching { BrowseView.parse(Foldersync.browse(folderId, dir)) }.getOrDefault(BrowseView())
+  fun choose(folderId: String, path: String, dir: Boolean, on: Boolean) = change { Foldersync.choose(folderId, path, dir, on) }
 }
 
 /** What the sync reports (foldersync.State). */
@@ -121,7 +135,17 @@ data class PhoneState(
   val backed: Int = 0,
   val pending: Int = 0,
   val pendingBytes: Long = 0,
+  /** The room folders whose chosen files this phone keeps. */
+  val kept: List<KeptFolder> = emptyList(),
+  // Looked up by the screen (off its main thread), not by the sync:
+  /** On a network not to use now (see Network.held). */
+  val held: Boolean = false,
+  /** Picked photos still waiting for a computer. */
+  val pickedWaiting: Int = 0,
 ) {
+  /** Files of the kept folders still on their way, either way. */
+  val keptBusy: Int get() = kept.sumOf { it.pending + it.incoming }
+
   companion object {
     fun parse(text: String): PhoneState {
       val json = JSONObject(text)
@@ -129,6 +153,7 @@ data class PhoneState(
       val progress = photos?.optJSONObject("progress")
       val folders = photos?.optJSONArray("folders")
       val connected = json.optJSONArray("connected")
+      val kept = json.optJSONArray("files")
       return PhoneState(
         started = json.optBoolean("started"),
         running = json.optBoolean("running"),
@@ -150,6 +175,7 @@ data class PhoneState(
         backed = progress?.optInt("backed") ?: 0,
         pending = progress?.optInt("pending") ?: 0,
         pendingBytes = progress?.optLong("pendingBytes") ?: 0,
+        kept = List(kept?.length() ?: 0) { KeptFolder.parse(kept!!.getJSONObject(it)) },
       )
     }
   }

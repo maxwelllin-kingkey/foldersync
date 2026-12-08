@@ -44,6 +44,21 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
         /// Every path ever given in staging, in lower case (never given twice:
         /// each arrives on the computers as a file of its own).
         var used: Set<String> = []
+        /// The photos the user picked to send (Prefs.picking, with access to all photos).
+        var chosen: Set<String> = []
+
+        init() {}
+
+        /// A ledger saved by an earlier version lacks the newer fields: they start empty.
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            done = try values.decodeIfPresent(Set<String>.self, forKey: .done) ?? []
+            parts = try values.decodeIfPresent([String: [String]].self, forKey: .parts) ?? [:]
+            backed = try values.decodeIfPresent(Set<String>.self, forKey: .backed) ?? []
+            staged = try values.decodeIfPresent([String: String].self, forKey: .staged) ?? [:]
+            used = try values.decodeIfPresent(Set<String>.self, forKey: .used) ?? []
+            chosen = try values.decodeIfPresent(Set<String>.self, forKey: .chosen) ?? []
+        }
     }
 
     struct Counts: Equatable {
@@ -68,6 +83,20 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
 
     static var authorization: PHAuthorizationStatus { PHPhotoLibrary.authorizationStatus(for: .readWrite) }
 
+    /// Some photos may be read: all, or those the user allowed (then only they are backed up).
+    static var readable: Bool { authorization == .authorized || authorization == .limited }
+
+    /// Adds photos the user picked to send (with access to all photos).
+    func choose(_ ids: [String]) {
+        queue.async {
+            self.load()
+            self.ledger.chosen.formUnion(ids)
+            self.dirty = true
+            self.libraryChanged = true
+            self.saveNow(force: true)
+        }
+    }
+
     /// What the sync is told to back up: the staging folder, as "<phone> 相片".
     func folderJSON(device: String) -> String {
         let name = (device.isEmpty ? Core.deviceName : device) + " 相片"
@@ -78,7 +107,7 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
 
     /// New photos are looked for at once (while the app is in front).
     func observe() {
-        guard !observing, Self.authorization == .authorized else { return }
+        guard !observing, Self.readable else { return }
         observing = true
         PHPhotoLibrary.shared().register(self)
     }
@@ -170,7 +199,7 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
             dirty = true
         }
 
-        guard Self.authorization == .authorized else {
+        guard Self.readable else {
             saveNow(force: false)
             return last
         }
@@ -198,7 +227,13 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeAssetSourceTypes = [.typeUserLibrary]
-        let assets = PHAsset.fetchAssets(with: options)
+        // Only the picked ones; with some photos allowed, iOS shows only those.
+        let picked = Prefs.picking && Self.authorization == .authorized
+        let assets = picked ? PHAsset.fetchAssets(withLocalIdentifiers: Array(ledger.chosen), options: options)
+            : PHAsset.fetchAssets(with: options)
+        // Photos out of sight are not forgotten (that would send them again
+        // later): only with every photo in view is one missing deleted.
+        let wholeLibrary = Self.authorization == .authorized && !picked
         var present = Set<String>(minimumCapacity: assets.count)
         var wanted: [(PHAsset, PHAssetResource, String)] = []
         let stagedKeys = Set(ledger.staged.values)
@@ -231,7 +266,7 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
             self.dirty = true
         }
         // Photos deleted from the phone are forgotten.
-        if full {
+        if full && wholeLibrary {
             let gone = ledger.done.subtracting(present)
             if !gone.isEmpty {
                 ledger.done.subtract(gone)

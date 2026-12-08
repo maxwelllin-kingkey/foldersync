@@ -37,11 +37,14 @@ xcrun simctl install "$udid" "$app"
 xcrun simctl privacy "$udid" grant all app.foldersync
 xcrun simctl privacy "$udid" grant photos app.foldersync
 
-# The computer.
-(cd "$sync" && FOLDERSYNC_PHONE_DIR="$work" FOLDERSYNC_PHONE_LOCAL=1 FOLDERSYNC_PHONE_MINUTES=14 \
+# The computer, with a folder of its own the phone keeps a file of.
+mkdir -p "$work/share/docs"
+printf 'notes from the computer\n' > "$work/share/notes.txt"
+printf 'not chosen\n' > "$work/share/docs/other.txt"
+(cd "$sync" && FOLDERSYNC_PHONE_DIR="$work/computer" FOLDERSYNC_PHONE_LOCAL=1 FOLDERSYNC_PHONE_MINUTES=14 \
   FOLDERSYNC_PHONE_ROOM_FILE="$work/room" FOLDERSYNC_PHONE_ORIGIN_FILE="$work/origin" \
-  FOLDERSYNC_PHONE_EXPECT_DIR="$here/e2e/photos" \
-  go test ./mobile -run TestComputerForPhone -v -count=1 -timeout 20m) > "$out/computer.log" 2>&1 &
+  FOLDERSYNC_PHONE_EXPECT_DIR="$here/e2e/photos" FOLDERSYNC_PHONE_SHARE="$work/share" FOLDERSYNC_PHONE_LINGER=240 \
+  go test ./mobile -run TestComputerForPhone -v -count=1 -timeout 25m) > "$out/computer.log" 2>&1 &
 computer=$!
 for _ in $(seq 1 600); do [ -s "$work/room" ] && [ -s "$work/origin" ] && break; sleep 0.5; done
 [ -s "$work/origin" ] || { cat "$out/computer.log"; exit 1; }
@@ -69,15 +72,20 @@ if [ $status -eq 0 ]; then
     sleep 1
   done
   if [ "$left" != 0 ]; then echo "the app kept $left copies after the computer had them"; status=1; fi
+  # The file chosen is on the phone (in Documents: the Files app), the other not.
+  kept="$data/Documents/share"
+  if [ "$(cat "$kept/notes.txt" 2>/dev/null)" != "notes from the computer" ]; then echo "the chosen file is not on the phone"; status=1; fi
+  if [ -e "$kept/docs" ]; then echo "a folder not chosen came to the phone"; status=1; fi
 fi
 xcrun simctl io "$udid" screenshot "$out/phone.png" >/dev/null 2>&1 || true
 cp "$support/core/log.txt" "$out/app-log.txt" 2>/dev/null || true
 cp "$support/photos-ledger.json" "$out/" 2>/dev/null || true
-find "$work/received" -type f > "$out/received.txt" 2>/dev/null || true
+find "$work/computer/received" -type f > "$out/received.txt" 2>/dev/null || true
+find "$data/Documents" > "$out/documents.txt" 2>/dev/null || true
 grep -E "devices,|not arrived|PASS|FAIL|ok " "$out/computer.log" || true
 if [ $status -ne 0 ]; then
   echo "--- computer"; tail -n 40 "$out/computer.log"
   echo "--- app"; tail -n 40 "$out/app-log.txt" 2>/dev/null || true
   exit $status
 fi
-echo "the photos are backed up"
+echo "the photos are backed up, and the chosen file is on the phone"

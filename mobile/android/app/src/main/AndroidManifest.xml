@@ -43,5 +43,18 @@
         <data android:scheme="https" android:host="streaming-cdn.ewin888.com" android:pathPrefix="/foldersync/app/" />
       </intent-filter>
     </activity>
+
+    <!-- The files kept of the room's folders, in the system's Files app and
+         every app's file picker (FilesProvider). -->
+    <provider
+      android:name=".FilesProvider"
+      android:authorities="app.foldersync.files"
+      android:exported="true"
+      android:grantUriPermissions="true"
+      android:permission="android.permission.MANAGE_DOCUMENTS">
+      <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+      </intent-filter>
+    </provider>
   </application>
 </manifest>
