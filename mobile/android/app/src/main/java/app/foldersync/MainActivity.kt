@@ -294,7 +294,7 @@ private fun RoomCard(activity: MainActivity, state: PhoneState, changed: () -> U
       Text("房間 ${state.room}", fontWeight = FontWeight.SemiBold)
       Text(
         if (state.connected.isNotEmpty()) "在線上的電腦：" + state.connected.joinToString("、")
-        else if (state.held) Network.HELD_TEXT
+        else if (state.held) Network.HELD_HERE
         else if (state.running) "目前沒有電腦在線上。電腦開著 FolderSync 時才能備份和同步。"
         else "備份或同步檔案時會連到房間裡的電腦。",
         modifier = Modifier.testTag("devices"),

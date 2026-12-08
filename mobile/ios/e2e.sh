@@ -43,7 +43,7 @@ printf 'notes from the computer\n' > "$work/share/notes.txt"
 printf 'not chosen\n' > "$work/share/docs/other.txt"
 (cd "$sync" && FOLDERSYNC_PHONE_DIR="$work/computer" FOLDERSYNC_PHONE_LOCAL=1 FOLDERSYNC_PHONE_MINUTES=14 \
   FOLDERSYNC_PHONE_ROOM_FILE="$work/room" FOLDERSYNC_PHONE_ORIGIN_FILE="$work/origin" \
-  FOLDERSYNC_PHONE_EXPECT_DIR="$here/e2e/photos" FOLDERSYNC_PHONE_SHARE="$work/share" FOLDERSYNC_PHONE_LINGER=240 \
+  FOLDERSYNC_PHONE_EXPECT_DIR="$here/e2e/photos" FOLDERSYNC_PHONE_SHARE="$work/share" FOLDERSYNC_PHONE_LINGER=420 \
   go test ./mobile -run TestComputerForPhone -v -count=1 -timeout 25m) > "$out/computer.log" 2>&1 &
 computer=$!
 for _ in $(seq 1 600); do [ -s "$work/room" ] && [ -s "$work/origin" ] && break; sleep 0.5; done

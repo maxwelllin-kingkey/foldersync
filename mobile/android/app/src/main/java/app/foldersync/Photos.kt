@@ -54,7 +54,11 @@ object Network {
   /** On a network, but one not to use (mobile data not allowed, or the day's limit reached). */
   fun held(context: Context): Boolean = connected(context) && !allowed(context)
 
-  const val HELD_TEXT = "現在用的是行動數據，連上 Wi-Fi 才會連到電腦（或在首頁允許使用行動數據）。"
+  private const val HELD = "現在用的是行動數據，連上 Wi-Fi 才會連到電腦"
+  /** On the home screen, where the mobile-data switch is further down. */
+  const val HELD_HERE = "$HELD（或在下方允許使用行動數據）。"
+  /** On other screens: the switch is on the home screen. */
+  const val HELD_TEXT = "$HELD（或在首頁允許使用行動數據）。"
 
   fun connected(context: Context): Boolean {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)

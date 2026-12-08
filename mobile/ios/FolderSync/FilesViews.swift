@@ -113,6 +113,7 @@ struct ChooseView: View {
                                 .imageScale(.large)
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel((item.chosen == "all" ? "不放在 iPhone 上：" : "放在 iPhone 上：") + item.name)
                         .accessibilityIdentifier("check-\(item.name)")
                         if item.dir {
                             NavigationLink {
@@ -122,7 +123,8 @@ struct ChooseView: View {
                             row(item)
                         }
                     }
-                    .accessibilityIdentifier("item-\(item.name)")
+                    // No identifier on the row: one there would replace the
+                    // box's own ("check-…") for UI tests and VoiceOver.
                 }
             } else {
                 ProgressView()
