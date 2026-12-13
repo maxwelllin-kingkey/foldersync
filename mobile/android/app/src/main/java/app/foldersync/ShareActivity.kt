@@ -64,11 +64,10 @@ class ShareActivity : Activity() {
     fun save(context: android.content.Context, uris: List<Uri>, text: String?): String {
       Core.open(context)
       if (Core.state().room.isEmpty()) return t(R.string.share_not_in_room)
+      if (uris.isNotEmpty()) return Adding.add(context, uris, null, "")
       val name = t(R.string.inbox_name)
       val inbox = File(Foldersync.inbox(name))
-      val copied = if (uris.isNotEmpty()) {
-        LocalFiles.importInto(context, inbox, uris)
-      } else {
+      val copied = run {
         // Shared text (a link, a message): kept as a text file.
         val stamp = SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.ROOT).format(Date())
         val target = File(Foldersync.inboxPlace(inbox.path, t(R.string.share_text_name, stamp)))
@@ -79,7 +78,7 @@ class ShareActivity : Activity() {
       if (copied == 0) return t(R.string.share_failed)
       Backup.soon(context)
       // The sync sends them the next time it runs (now, if the network allows).
-      return t(R.string.share_saved, inbox.name, copied.toString())
+      return if (Core.state().connected.isEmpty()) t(R.string.added_later) else t(R.string.added)
     }
   }
 }

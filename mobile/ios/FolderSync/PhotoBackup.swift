@@ -44,7 +44,7 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
         /// Every path ever given in staging, in lower case (never given twice:
         /// each arrives on the computers as a file of its own).
         var used: Set<String> = []
-        /// The photos the user picked to send (Prefs.picking, with access to all photos).
+        /// The photos picked to send, before 0.10 (no longer used: "+" copies them).
         var chosen: Set<String> = []
 
         init() {}
@@ -85,17 +85,6 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
 
     /// Some photos may be read: all, or those the user allowed (then only they are backed up).
     static var readable: Bool { authorization == .authorized || authorization == .limited }
-
-    /// Adds photos the user picked to send (with access to all photos).
-    func choose(_ ids: [String]) {
-        queue.async {
-            self.load()
-            self.ledger.chosen.formUnion(ids)
-            self.dirty = true
-            self.libraryChanged = true
-            self.saveNow(force: true)
-        }
-    }
 
     /// What the sync is told to back up: the staging folder, as "<phone> Photos" in the phone's language.
     func folderJSON(device: String) -> String {
@@ -227,13 +216,11 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.includeAssetSourceTypes = [.typeUserLibrary]
-        // Only the picked ones; with some photos allowed, iOS shows only those.
-        let picked = Prefs.picking && Self.authorization == .authorized
-        let assets = picked ? PHAsset.fetchAssets(withLocalIdentifiers: Array(ledger.chosen), options: options)
-            : PHAsset.fetchAssets(with: options)
+        // With some photos allowed, iOS shows only those.
+        let assets = PHAsset.fetchAssets(with: options)
         // Photos out of sight are not forgotten (that would send them again
         // later): only with every photo in view is one missing deleted.
-        let wholeLibrary = Self.authorization == .authorized && !picked
+        let wholeLibrary = Self.authorization == .authorized
         var present = Set<String>(minimumCapacity: assets.count)
         var wanted: [(PHAsset, PHAssetResource, String)] = []
         let stagedKeys = Set(ledger.staged.values)

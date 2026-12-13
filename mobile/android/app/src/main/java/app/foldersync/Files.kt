@@ -1,16 +1,11 @@
 package app.foldersync
 
-import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
-import android.provider.MediaStore
 import android.provider.OpenableColumns
-import org.json.JSONArray
+import foldersync.Foldersync
 import org.json.JSONObject
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** A room folder this phone keeps chosen files of (foldersync.keptFolder). */
 data class KeptFolder(
@@ -25,172 +20,143 @@ data class KeptFolder(
   }
 }
 
-/** A folder of the room (foldersync.RoomFolders). */
-data class RoomFolder(
-  val id: String, val name: String, val devices: List<String>,
-  val held: Boolean, val whole: Boolean, val chosen: Int, val path: String,
+/** The first screen (foldersync.Home). */
+data class HomeView(
+  val room: String = "",
+  val computers: List<String> = emptyList(),
+  val folders: List<HomeFolder> = emptyList(),
+  val photosOn: Boolean = false,
+  val photosWaiting: Int = 0,
 ) {
   companion object {
-    fun parse(text: String): List<RoomFolder> {
-      val list = JSONArray(text)
-      return List(list.length()) {
-        val json = list.getJSONObject(it)
-        val devices = json.optJSONArray("devices")
-        RoomFolder(
-          json.optString("id"), json.optString("name"),
-          List(devices?.length() ?: 0) { i -> devices!!.getString(i) },
-          json.optBoolean("held"), json.optBoolean("whole"), json.optInt("chosen"), json.optString("path"),
-        )
-      }
-    }
-  }
-}
-
-/** One level of a room folder as the computers have it (foldersync.Browse). */
-data class BrowseView(
-  val ready: Boolean = false, val online: Boolean = false, val held: Boolean = false, val whole: Boolean = false,
-  val items: List<BrowseItem> = emptyList(),
-) {
-  companion object {
-    fun parse(text: String): BrowseView {
+    fun parse(text: String): HomeView {
       val json = JSONObject(text)
-      val items = json.optJSONArray("items")
-      return BrowseView(
-        json.optBoolean("ready"), json.optBoolean("online"), json.optBoolean("held"), json.optBoolean("whole"),
-        List(items?.length() ?: 0) {
-          val item = items!!.getJSONObject(it)
-          BrowseItem(
-            item.optString("name"), item.optString("path"), item.optBoolean("dir"), item.optLong("size"),
-            item.optInt("files"), item.optString("chosen", "none"), item.optBoolean("here"),
-          )
-        },
+      val computers = json.optJSONArray("computers")
+      val folders = json.optJSONArray("folders")
+      val photos = json.optJSONObject("photos")
+      return HomeView(
+        room = json.optString("room"),
+        computers = List(computers?.length() ?: 0) { computers!!.getString(it) },
+        folders = List(folders?.length() ?: 0) { HomeFolder.parse(folders!!.getJSONObject(it)) },
+        photosOn = photos?.optBoolean("on") ?: false,
+        photosWaiting = photos?.optInt("waiting") ?: 0,
       )
     }
   }
 }
 
-data class BrowseItem(
-  val name: String, val path: String, val dir: Boolean, val size: Long,
-  val files: Int, val chosen: String, val here: Boolean,
-)
+/** A folder of the first screen: the computers' ("computer") or the phone's own ("phone"). */
+data class HomeFolder(
+  val id: String, val name: String, val kind: String,
+  val online: Boolean, val kept: String, val pending: Int,
+) {
+  val phone: Boolean get() = kind == "phone"
 
-/**
- * Photos and videos the user picked to send (instead of all of them): each
- * is copied into the picked folder as year/month/its name, sent to the
- * computers as a folder of its own ("<phone> 選取的相片"), and its copy
- * deleted once a computer has it (Core.delivered).
- */
-object Picked {
-  fun folder(context: Context) = File(context.filesDir, "picked")
-
-  /** Copies the picked items in; returns how many could be. */
-  fun add(context: Context, uris: List<Uri>): Int {
-    val root = folder(context)
-    var copied = 0
-    for (uri in uris) {
-      runCatching {
-        var name = "photo"
-        var taken = 0L
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-          if (cursor.moveToFirst()) {
-            cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { name = cursor.getString(it) ?: name }
-            // The picker's columns (Android 13 and later) or the media store's.
-            for (column in listOf("date_taken_ms", "datetaken")) {
-              val index = cursor.getColumnIndex(column)
-              if (index >= 0 && !cursor.isNull(index)) {
-                taken = cursor.getLong(index)
-                break
-              }
-            }
-          }
-        }
-        if (taken <= 0) taken = System.currentTimeMillis()
-        // The picker names items by number: the photo's own name if the app
-        // may read it, or one after when it was taken.
-        if (Regex("""\d+(\.\w+)?""").matches(name)) {
-          name = libraryName(context, uri) ?: dated(context, uri, name, taken)
-        }
-        val month = SimpleDateFormat("yyyy/MM", Locale.ROOT).format(Date(taken))
-        val target = unique(File(root, month), clean(name))
-        target.parentFile?.mkdirs()
-        val part = File(root, ".incoming-" + System.nanoTime())
-        part.parentFile?.mkdirs()
-        context.contentResolver.openInputStream(uri)?.use { input -> part.outputStream().use { input.copyTo(it) } }
-          ?: error("unreadable")
-        part.setLastModified(taken)
-        if (!part.renameTo(target)) {
-          part.delete()
-          error("not moved")
-        }
-        copied++
-      }
-    }
-    return copied
-  }
-
-  /** Deletes the copies a computer now has (others the sync lists are not ours). */
-  fun cleanup(context: Context) {
-    val root = folder(context).canonicalPath + File.separator
-    for (path in Core.delivered()) {
-      val file = File(path)
-      if (runCatching { file.canonicalPath.startsWith(root) }.getOrDefault(false)) {
-        file.delete()
-        var parent = file.parentFile
-        while (parent != null && parent.canonicalPath + File.separator != root && parent.list()?.isEmpty() == true) {
-          parent.delete()
-          parent = parent.parentFile
-        }
-      }
-    }
-  }
-
-  /** Copies still waiting for a computer. */
-  fun waiting(context: Context): Int =
-    folder(context).walkTopDown().onEnter { !it.name.startsWith(".") || it == folder(context) }
-      .count { it.isFile && !it.name.startsWith(".") }
-
-  /** The name in the phone's library of a picked item (with the permission to read it). */
-  private fun libraryName(context: Context, uri: Uri): String? {
-    val id = runCatching { ContentUris.parseId(uri) }.getOrNull()?.takeIf { it > 0 } ?: return null
-    for (collection in listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) {
-      val name = runCatching {
-        context.contentResolver.query(ContentUris.withAppendedId(collection, id),
-          arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-          if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-      }.getOrNull()
-      if (!name.isNullOrBlank()) return name
-    }
-    return null
-  }
-
-  /** IMG_20260822_063912.jpg (VID_ for a video), from when it was taken. */
-  private fun dated(context: Context, uri: Uri, name: String, taken: Long): String {
-    val video = context.contentResolver.getType(uri)?.startsWith("video/") == true
-    val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) if (video) "mp4" else "jpg" else it }
-    return (if (video) "VID_" else "IMG_") + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date(taken)) + "." + ext
-  }
-
-  private fun clean(name: String): String {
-    val cleaned = name.map { if (it < ' ' || it in "/\\:*?\"<>|") '_' else it }.joinToString("").trimStart('.').trim()
-    return cleaned.ifEmpty { "photo" }
-  }
-
-  private fun unique(dir: File, name: String): File {
-    val dot = name.lastIndexOf('.')
-    val base = if (dot > 0) name.substring(0, dot) else name
-    val ext = if (dot > 0) name.substring(dot) else ""
-    var file = File(dir, name)
-    var n = 2
-    while (file.exists()) {
-      file = File(dir, "$base ($n)$ext")
-      n++
-    }
-    return file
+  companion object {
+    fun parse(json: JSONObject) = HomeFolder(
+      json.optString("id"), json.optString("name"), json.optString("kind", "computer"),
+      json.optBoolean("online"), json.optString("kept", "none"), json.optInt("pending"),
+    )
   }
 }
 
-/** The kept files on the phone (the file manager's own operations). */
+/** One level of a folder (foldersync.List). */
+data class FolderList(
+  val known: Boolean = false,
+  val online: Boolean = false,
+  val kept: String = "none",
+  val items: List<FolderItem> = emptyList(),
+) {
+  companion object {
+    fun parse(text: String): FolderList {
+      val json = JSONObject(text)
+      val items = json.optJSONArray("items")
+      return FolderList(
+        json.optBoolean("known"), json.optBoolean("online"), json.optString("kept", "none"),
+        List(items?.length() ?: 0) { FolderItem.parse(items!!.getJSONObject(it)) },
+      )
+    }
+  }
+}
+
+data class FolderItem(
+  val name: String, val path: String, val dir: Boolean, val size: Long, val files: Int, val mtime: Long,
+  /** "all" (kept on the phone), "some" (a folder of which some is) or "none". */
+  val kept: String,
+  /** The file on the phone, to open. */
+  val local: String,
+  val loading: Boolean, val done: Long, val total: Long,
+  /** On the phone, not yet on a computer. */
+  val uploading: Boolean,
+  /** A thumbnail a computer made. */
+  val thumb: String,
+) {
+  companion object {
+    fun parse(json: JSONObject) = FolderItem(
+      json.optString("name"), json.optString("path"), json.optBoolean("dir"), json.optLong("size"), json.optInt("files"),
+      json.optLong("mtime"), json.optString("kept", "none"), json.optString("local"), json.optBoolean("loading"),
+      json.optLong("done"), json.optLong("total"), json.optBoolean("uploading"), json.optString("thumb"),
+    )
+  }
+}
+
+/** Fetch's answer. */
+data class Fetched(val local: String, val loading: Boolean, val done: Long, val total: Long, val error: String) {
+  companion object {
+    fun parse(text: String): Fetched {
+      val json = JSONObject(text)
+      return Fetched(json.optString("local"), json.optBoolean("loading"), json.optLong("done"), json.optLong("total"), json.optString("error"))
+    }
+  }
+}
+
+/** Files the user adds: copied into a folder of the first screen, for the computers. */
+object Adding {
+  /**
+   * Copies [uris] into a folder (dir in it), or the phone's own (folderId
+   * null); returns the message to show. On [Core.serial].
+   */
+  fun add(context: Context, uris: List<Uri>, folderId: String?, dir: String): String {
+    Core.open(context)
+    if (Core.state().room.isEmpty()) return t(R.string.share_not_in_room)
+    var copied = 0
+    var problem: String? = null
+    val inbox = if (folderId == null) File(Foldersync.inbox(t(R.string.inbox_name))) else null
+    for (uri in uris) {
+      runCatching {
+        val name = displayName(context, uri)
+        val target = File(
+          if (inbox != null) Foldersync.inboxPlace(inbox.path, name) else Foldersync.place(folderId, dir, name),
+        )
+        target.parentFile?.mkdirs()
+        // Written beside it under a hidden name, then renamed: the sync never sees half a file.
+        val part = File(target.parentFile, ".importing-" + System.nanoTime() + ".tmp")
+        context.contentResolver.openInputStream(uri)?.use { input -> part.outputStream().use { input.copyTo(it) } }
+          ?: error(t(R.string.share_failed))
+        if (!part.renameTo(target)) {
+          part.delete()
+          error(t(R.string.share_failed))
+        }
+        copied++
+      }.onFailure { problem = it.message }
+    }
+    if (copied == 0) return problem ?: t(R.string.share_failed)
+    Backup.soon(context)
+    return if (Core.state().connected.isEmpty()) t(R.string.added_later) else t(R.string.added)
+  }
+
+  private fun displayName(context: Context, uri: Uri): String {
+    var name = "file"
+    runCatching {
+      context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) name = cursor.getString(0) ?: name
+      }
+    }
+    return name.map { if (it < ' ' || it in "/\\:*?\"<>|") '_' else it }.joinToString("").trimStart('.').ifEmpty { "file" }
+  }
+}
+
+/** The kept files on the phone (shared text, files shared from other apps). */
 object LocalFiles {
   /** A folder's visible entries: folders first, then files, by name. */
   fun list(dir: File): List<File> =
@@ -201,7 +167,7 @@ object LocalFiles {
   fun validName(name: String) =
     name.isNotBlank() && name.trim() == name && !name.startsWith(".") && name.none { it < ' ' || it in "/\\:*?\"<>|" }
 
-  /** Copies documents the user picked into dir; returns how many were. */
+  /** Copies documents into dir; returns how many were. */
   fun importInto(context: Context, dir: File, uris: List<Uri>): Int {
     var copied = 0
     for (uri in uris) {
@@ -211,13 +177,7 @@ object LocalFiles {
           if (cursor.moveToFirst()) name = cursor.getString(0) ?: name
         }
         name = name.map { if (it < ' ' || it in "/\\:*?\"<>|") '_' else it }.joinToString("").trimStart('.').ifEmpty { "file" }
-        var target = File(dir, name)
-        var n = 2
-        while (target.exists()) {
-          val dot = name.lastIndexOf('.')
-          target = File(dir, if (dot > 0) "${name.substring(0, dot)} ($n)${name.substring(dot)}" else "$name ($n)")
-          n++
-        }
+        val target = File(Foldersync.inboxPlace(dir.path, name))
         // Written beside it under a hidden name, then renamed: the sync never sees half a file.
         val part = File(dir, ".importing-" + System.nanoTime() + ".tmp")
         context.contentResolver.openInputStream(uri)?.use { input -> part.outputStream().use { input.copyTo(it) } }

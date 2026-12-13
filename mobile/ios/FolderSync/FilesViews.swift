@@ -1,155 +1,290 @@
+import PhotosUI
 import QuickLook
+import QuickLookThumbnailing
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
-/// The main screen's section: the room folders whose files this phone keeps
-/// (each opens in the file manager), and choosing more.
-struct FilesSection: View {
-    let state: PhoneState
+/// A folder of the first screen, and a folder in it (dir, "" its top).
+struct FolderPlace: Hashable {
+    var folder: HomeFolder
+    var dir: String
 
-    var body: some View {
-        Section {
-            if state.kept.isEmpty {
-                Text(L("files_intro"))
-            }
-            ForEach(state.kept) { folder in
-                NavigationLink {
-                    LocalFolderView(title: folder.name, url: URL(fileURLWithPath: folder.path))
-                } label: {
-                    VStack(alignment: .leading) {
-                        Label(folder.name, systemImage: "folder")
-                        let busy = folder.pending + folder.incoming
-                        Text(busy > 0 ? L("files_syncing", folder.files, busy) : L("files_count", folder.files))
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityIdentifier("kept-\(folder.name)")
-            }
-            NavigationLink(L("choose_files")) { RoomFoldersView(connected: !state.connected.isEmpty) }
-                .accessibilityIdentifier("choose-files")
-        } header: {
-            Text(L("files_section"))
-        } footer: {
-            Text((state.kept.isEmpty ? "" : L("files_app_note_ios") + "\n\n") + L("inbox_note", L("inbox_name")))
-        }
+    static func == (a: FolderPlace, b: FolderPlace) -> Bool { a.folder.id == b.folder.id && a.dir == b.dir }
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(folder.id)
+        hasher.combine(dir)
     }
 }
 
-/// The room's folders: which to choose files of.
-struct RoomFoldersView: View {
-    let connected: Bool
-    @State private var folders: [RoomFolder]?
-
-    var body: some View {
-        List {
-            Section {
-                if let folders {
-                    if folders.isEmpty {
-                        Text(connected ? L("no_room_folders")
-                            : NetworkWatch.shared.held ? L("held_other")
-                            : L("no_computer_folders"))
-                    }
-                    ForEach(folders) { folder in
-                        NavigationLink {
-                            ChooseView(folderID: folder.id, name: folder.name, dir: "")
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Label(folder.name, systemImage: "folder")
-                                Text((folder.whole ? L("folder_whole") : folder.held ? L("folder_chosen", folder.chosen) : L("folder_none"))
-                                    + (folder.devices.isEmpty ? L("folder_offline") : L("folder_on", folder.devices.joined(separator: L("list_separator")))))
-                                    .font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                        .accessibilityIdentifier("room-folder-\(folder.name)")
-                    }
-                } else {
-                    ProgressView()
-                }
-            } footer: {
-                Text(L("choose_intro"))
-            }
-        }
-        .navigationTitle(L("choose_files"))
-        .task {
-            while !Task.isCancelled {
-                folders = await Core.run { Core.roomFolders() }
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-            }
-        }
-    }
-}
-
-/// One level of a room folder, each file and folder with a box to choose it.
-struct ChooseView: View {
-    let folderID: String
-    let name: String
+/// One level of a folder: its files as the computers have them, opened on
+/// the phone (Quick Look) without being kept, shared, kept on the phone,
+/// deleted; and "+" to add photos or files.
+struct FolderView: View {
+    let folder: HomeFolder
     let dir: String
-    @State private var view: BrowseView?
-    @State private var error: String?
+    @EnvironmentObject var model: AppModel
+    @State private var list: FolderList?
+    @State private var preview: URL?
+    /// The file tapped, until it is here to open.
+    @State private var opening: String?
+    @State private var deleting: FolderItem?
+    @State private var problem: String?
     @State private var tick = 0
 
+    private var phone: Bool { folder.kind == "phone" }
+
     var body: some View {
         List {
-            if let view {
-                if !view.online {
-                    Text(L("browse_offline")).foregroundStyle(.red)
-                } else if !view.ready {
-                    Label(L("browse_reading"), systemImage: "hourglass")
+            if let list {
+                if !phone && !list.online {
+                    Label(L("folder_offline_note"), systemImage: "moon.zzz")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-                if let error { Text(error).foregroundStyle(.red) }
-                if dir.isEmpty {
-                    Button { choose("", dir: true, on: !view.whole) } label: {
-                        Label(L("whole_folder"), systemImage: view.whole ? "checkmark.square.fill" : "square")
-                    }
-                    .accessibilityIdentifier("whole")
+                if list.known && list.items.isEmpty {
+                    Text(L("empty_here")).foregroundStyle(.secondary)
+                } else if !list.known {
+                    HStack { Spacer(); ProgressView(); Spacer() }
                 }
-                if view.ready && view.items.isEmpty { Text(L("empty_here")) }
-                ForEach(view.items) { item in
-                    HStack {
-                        Button { choose(item.path, dir: item.dir, on: item.chosen != "all") } label: {
-                            Image(systemName: item.chosen == "all" ? "checkmark.square.fill" : item.chosen == "some" ? "minus.square.fill" : "square")
-                                .imageScale(.large)
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(L(item.chosen == "all" ? "not_on_phone" : "keep_on_phone", item.name))
-                        .accessibilityIdentifier("check-\(item.name)")
-                        if item.dir {
-                            NavigationLink {
-                                ChooseView(folderID: folderID, name: name, dir: item.path)
-                            } label: { row(item) }
-                        } else {
-                            row(item)
-                        }
-                    }
-                    // No identifier on the row: one there would replace the
-                    // box's own ("check-…") for UI tests and VoiceOver.
+                ForEach(list.items) { item in
+                    row(item)
                 }
             } else {
-                ProgressView()
+                HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
-        .navigationTitle(dir.isEmpty ? name : (dir as NSString).lastPathComponent)
+        .navigationTitle(dir.isEmpty ? folder.name : (dir as NSString).lastPathComponent)
+        .toolbar {
+            if !phone, let list {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if list.kept == "all" {
+                            Button { keep(dir, folder: true, on: false) } label: { Label(L("unkeep_here"), systemImage: "iphone.slash") }
+                        } else {
+                            Button { keep(dir, folder: true, on: true) } label: { Label(L("keep_folder_here"), systemImage: "iphone") }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityIdentifier("folder-menu")
+                }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) { AddButton(folderID: folder.id, dir: dir) }
+        .quickLookPreview($preview)
+        .confirmationDialog(L("delete_title", deleting?.name ?? ""), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button(L("delete"), role: .destructive) { if let item = deleting { delete(item) } }
+        } message: {
+            Text(L("delete_body"))
+        }
+        .alert(L("cannot_finish"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button(L("ok"), role: .cancel) {}
+        } message: { Text(problem ?? "") }
         .task(id: tick) {
             while !Task.isCancelled {
-                view = await Core.run { Core.browse(folderID, dir) }
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                list = await Core.run { [folder, dir] in Core.list(folder.id, dir) }
+                if let path = opening {
+                    await open(path)
+                }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
         }
+        .modifier(ReadableWidth())
     }
 
-    private func row(_ item: BrowseItem) -> some View {
-        VStack(alignment: .leading) {
-            Label(item.name, systemImage: item.dir ? "folder" : "doc")
-            Text(item.dir ? L("dir_summary", item.files, size(item.size))
-                : size(item.size) + (item.here ? L("file_here") : item.chosen == "all" ? L("file_downloading") : ""))
-                .font(.footnote).foregroundStyle(.secondary)
+    @ViewBuilder private func row(_ item: FolderItem) -> some View {
+        Group {
+            if item.dir {
+                NavigationLink(value: FolderPlace(folder: folder, dir: item.path)) { ItemRow(item: item, phone: phone, opening: false) }
+            } else {
+                Button {
+                    opening = item.path
+                    Task { await open(item.path) }
+                } label: {
+                    ItemRow(item: item, phone: phone, opening: opening == item.path)
+                }
+                .foregroundStyle(.primary)
+            }
+        }
+        .accessibilityIdentifier("file-\(item.name)")
+        .contextMenu { menu(item) }
+    }
+
+    @ViewBuilder private func menu(_ item: FolderItem) -> some View {
+        if !item.dir && !item.local.isEmpty {
+            ShareLink(item: URL(fileURLWithPath: item.local)) { Label(L("share"), systemImage: "square.and.arrow.up") }
+        }
+        if !phone {
+            if item.kept == "all" {
+                Button { keep(item.path, folder: item.dir, on: false) } label: { Label(L("unkeep_here"), systemImage: "iphone.slash") }
+                    .accessibilityIdentifier("unkeep")
+            } else {
+                Button { keep(item.path, folder: item.dir, on: true) } label: { Label(L("keep_here"), systemImage: "iphone") }
+                    .accessibilityIdentifier("keep")
+            }
+        }
+        if phone || item.kept == "all" {
+            Button(role: .destructive) { deleting = item } label: { Label(L("delete"), systemImage: "trash") }
         }
     }
 
-    private func choose(_ path: String, dir: Bool, on: Bool) {
+    /// Opens the file when it is here; until then it keeps coming.
+    private func open(_ path: String) async {
+        let fetched = await Core.run { [folder] in Core.fetch(folder.id, path) }
+        guard opening == path else { return }
+        if !fetched.local.isEmpty {
+            opening = nil
+            preview = URL(fileURLWithPath: fetched.local)
+        } else if !fetched.error.isEmpty {
+            opening = nil
+            problem = fetched.error
+        }
+    }
+
+    private func keep(_ path: String, folder isFolder: Bool, on: Bool) {
         Task {
-            error = await Core.run { Core.choose(folderID, path, dir: dir, on: on) }
+            problem = await Core.run { [folder] in Core.keep(folder.id, path, dir: isFolder, on: on) }
             tick += 1
+        }
+    }
+
+    private func delete(_ item: FolderItem) {
+        deleting = nil
+        Task {
+            problem = await Core.run { [folder] in Core.delete(folder.id, item.path) }
+            tick += 1
+        }
+    }
+}
+
+/// A file or folder: its picture, its name, and a word on it.
+private struct ItemRow: View {
+    let item: FolderItem
+    let phone: Bool
+    let opening: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Thumbnail(item: item)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name).lineLimit(2)
+                if item.loading || opening {
+                    if item.total > 0 && item.done > 0 {
+                        ProgressView(value: Double(item.done), total: Double(item.total))
+                    } else {
+                        ProgressView().progressViewStyle(.linear)
+                    }
+                } else {
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if !phone && item.kept == "all" {
+                Image(systemName: "iphone")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(L("keep_here"))
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var detail: String {
+        if item.dir { return L("dir_summary", item.files, size(item.size)) }
+        if item.uploading { return L("uploading") }
+        let date = item.mtime > 0 ? "・" + modified(Date(timeIntervalSince1970: Double(item.mtime) / 1000)) : ""
+        return size(item.size) + date
+    }
+}
+
+/// A picture of the file: the phone's own of a file here, a computer's of a
+/// picture there, else an icon of its kind.
+private struct Thumbnail: View {
+    let item: FolderItem
+    @State private var image: UIImage?
+    private static let cache = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Image(systemName: symbol)
+                    .font(.title2)
+                    .foregroundStyle(item.dir ? Color.accentColor : .secondary)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .task(id: item.local + "|" + item.thumb + "|\(item.mtime)") { image = await load() }
+    }
+
+    private func load() async -> UIImage? {
+        if item.dir { return nil }
+        let key = (item.local.isEmpty ? item.thumb : item.local + "|\(item.mtime)") as NSString
+        if key.length == 0 { return nil }
+        if let cached = Self.cache.object(forKey: key) { return cached }
+        var made: UIImage?
+        if !item.local.isEmpty {
+            let request = QLThumbnailGenerator.Request(fileAt: URL(fileURLWithPath: item.local), size: CGSize(width: 88, height: 88),
+                                                       scale: UIScreen.main.scale, representationTypes: .thumbnail)
+            made = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).uiImage
+        } else {
+            made = UIImage(contentsOfFile: item.thumb)
+        }
+        if let made { Self.cache.setObject(made, forKey: key) }
+        return made
+    }
+
+    private var symbol: String {
+        if item.dir { return "folder.fill" }
+        guard let type = UTType(filenameExtension: (item.name as NSString).pathExtension) else { return "doc" }
+        if type.conforms(to: .image) { return "photo" }
+        if type.conforms(to: .movie) || type.conforms(to: .video) { return "film" }
+        if type.conforms(to: .audio) { return "music.note" }
+        if type.conforms(to: .pdf) { return "doc.richtext" }
+        if type.conforms(to: .archive) { return "doc.zipper" }
+        if type.conforms(to: .text) { return "doc.text" }
+        return "doc"
+    }
+}
+
+/// "+": photos or videos, or files, into a folder (folderID nil: the phone's own).
+struct AddButton: View {
+    let folderID: String?
+    let dir: String
+    @EnvironmentObject var model: AppModel
+    @State private var choosing = false
+    @State private var pickingPhotos = false
+    @State private var pickingFiles = false
+    @State private var items: [PhotosPickerItem] = []
+
+    var body: some View {
+        Button { choosing = true } label: {
+            Image(systemName: "plus")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Color.accentColor))
+                .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
+        }
+        .padding(20)
+        .accessibilityLabel(L("add"))
+        .accessibilityIdentifier("add")
+        .confirmationDialog(L("add"), isPresented: $choosing) {
+            Button(L("add_photos")) { pickingPhotos = true }
+                .accessibilityIdentifier("add-photos")
+            Button(L("add_files_choice")) { pickingFiles = true }
+                .accessibilityIdentifier("add-files")
+        }
+        .photosPicker(isPresented: $pickingPhotos, selection: $items, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
+        .onChange(of: items) { _, picked in
+            guard !picked.isEmpty else { return }
+            items = []
+            model.add(picked, folderID: folderID, dir: dir)
+        }
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case let .success(urls) = result { model.add(urls, folderID: folderID, dir: dir) }
         }
     }
 }
@@ -164,171 +299,4 @@ func modified(_ date: Date) -> String {
     }
     let thisYear = calendar.isDate(date, equalTo: Date(), toGranularity: .year)
     return date.formatted(date: .abbreviated, time: thisYear ? .shortened : .omitted)
-}
-
-/// The phone's copy of a kept folder, as a file manager: open (Quick Look),
-/// share, rename, delete, make a folder, add files. Each change is synced to
-/// the computers.
-struct LocalFolderView: View {
-    let title: String
-    let url: URL
-    @State private var entries: [URL] = []
-    @State private var preview: URL?
-    @State private var renaming: URL?
-    @State private var newName = ""
-    @State private var deleting: URL?
-    @State private var making = false
-    @State private var importing = false
-    @State private var problem: String?
-
-    var body: some View {
-        List {
-            if entries.isEmpty { Text(L("empty_here")) }
-            ForEach(entries, id: \.self) { item in
-                let isDir = item.hasDirectoryPath || (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-                Group {
-                    if isDir {
-                        NavigationLink {
-                            LocalFolderView(title: item.lastPathComponent, url: item)
-                        } label: { row(item, dir: true) }
-                    } else {
-                        Button { preview = item } label: { row(item, dir: false) }
-                            .foregroundStyle(.primary)
-                    }
-                }
-                .accessibilityIdentifier("file-\(item.lastPathComponent)")
-                .contextMenu { menu(item, dir: isDir) }
-                .swipeActions {
-                    Button(L("delete"), role: .destructive) { deleting = item }
-                    Button(L("rename")) { newName = item.lastPathComponent; renaming = item }
-                }
-            }
-        }
-        .navigationTitle(title)
-        .toolbar {
-            Menu {
-                Button { importing = true } label: { Label(L("add_files"), systemImage: "doc.badge.plus") }
-                Button { newName = ""; making = true } label: { Label(L("new_folder"), systemImage: "folder.badge.plus") }
-            } label: { Image(systemName: "plus") }
-                .accessibilityIdentifier("add")
-        }
-        .quickLookPreview($preview)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case let .success(urls) = result { add(urls) }
-        }
-        .alert(L("rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField(L("name"), text: $newName)
-            Button(L("confirm")) { if let item = renaming { rename(item) } }
-            Button(L("cancel"), role: .cancel) {}
-        }
-        .alert(L("new_folder"), isPresented: $making) {
-            TextField(L("name"), text: $newName)
-            Button(L("confirm")) { makeFolder() }
-            Button(L("cancel"), role: .cancel) {}
-        }
-        .confirmationDialog(L("delete_title", deleting?.lastPathComponent ?? ""), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button(L("delete"), role: .destructive) { if let item = deleting { remove(item) } }
-        } message: {
-            Text(L("delete_body"))
-        }
-        .alert(L("cannot_finish"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(L("ok"), role: .cancel) {}
-        } message: { Text(problem ?? "") }
-        .task {
-            while !Task.isCancelled {
-                reload()
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-            }
-        }
-    }
-
-    @ViewBuilder private func menu(_ item: URL, dir: Bool) -> some View {
-        if !dir {
-            Button { preview = item } label: { Label(L("open"), systemImage: "eye") }
-            ShareLink(item: item) { Label(L("share"), systemImage: "square.and.arrow.up") }
-        }
-        Button { newName = item.lastPathComponent; renaming = item } label: { Label(L("rename"), systemImage: "pencil") }
-        Button(role: .destructive) { deleting = item } label: { Label(L("delete"), systemImage: "trash") }
-    }
-
-    private func row(_ item: URL, dir: Bool) -> some View {
-        let values = try? item.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-        return VStack(alignment: .leading) {
-            Label(item.lastPathComponent, systemImage: dir ? "folder" : "doc")
-            Text((dir ? "" : size(Int64(values?.fileSize ?? 0)) + "・")
-                + (values?.contentModificationDate.map(modified) ?? ""))
-                .font(.footnote).foregroundStyle(.secondary)
-        }
-    }
-
-    private func reload() {
-        let list = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey],
-                                                                  options: [.skipsHiddenFiles])) ?? []
-        entries = list.sorted { a, b in
-            let aDir = (try? a.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-            let bDir = (try? b.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-            if aDir != bDir { return aDir }
-            return a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
-        }
-    }
-
-    /// A name another device could write too.
-    private func valid(_ name: String) -> Bool {
-        !name.isEmpty && name.trimmingCharacters(in: .whitespaces) == name && !name.hasPrefix(".")
-            && name.rangeOfCharacter(from: CharacterSet(charactersIn: "/\\:*?\"<>|")) == nil
-    }
-
-    private func rename(_ item: URL) {
-        let name = newName
-        renaming = nil
-        guard valid(name) else { problem = L("name_invalid"); return }
-        let target = item.deletingLastPathComponent().appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: target.path) { problem = L("name_taken"); return }
-        do { try FileManager.default.moveItem(at: item, to: target) } catch { problem = error.localizedDescription }
-        reload()
-    }
-
-    private func makeFolder() {
-        let name = newName
-        guard valid(name) else { problem = L("name_invalid"); return }
-        let target = url.appendingPathComponent(name, isDirectory: true)
-        if FileManager.default.fileExists(atPath: target.path) { problem = L("name_taken"); return }
-        do { try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false) } catch { problem = error.localizedDescription }
-        reload()
-    }
-
-    private func remove(_ item: URL) {
-        deleting = nil
-        do { try FileManager.default.removeItem(at: item) } catch { problem = error.localizedDescription }
-        reload()
-    }
-
-    /// Copies picked documents in (written under a hidden name, then renamed:
-    /// the sync never sees half a file).
-    private func add(_ urls: [URL]) {
-        for source in urls {
-            let scoped = source.startAccessingSecurityScopedResource()
-            defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-            var name = source.lastPathComponent
-            while name.hasPrefix(".") { name.removeFirst() }
-            if name.isEmpty { name = "file" }
-            let ext = (name as NSString).pathExtension
-            let base = (name as NSString).deletingPathExtension
-            var target = url.appendingPathComponent(name)
-            var n = 2
-            while FileManager.default.fileExists(atPath: target.path) {
-                target = url.appendingPathComponent(base + " (\(n))" + (ext.isEmpty ? "" : "." + ext))
-                n += 1
-            }
-            let part = url.appendingPathComponent(".importing-\(UUID().uuidString).tmp")
-            do {
-                try FileManager.default.copyItem(at: source, to: part)
-                try FileManager.default.moveItem(at: part, to: target)
-            } catch {
-                try? FileManager.default.removeItem(at: part)
-                problem = error.localizedDescription
-            }
-        }
-        reload()
-    }
 }

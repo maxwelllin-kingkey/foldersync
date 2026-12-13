@@ -72,6 +72,10 @@ type transfers struct {
 	putFailedAt map[string]time.Time
 	// storageWait: since when a download has waited for its file to reach storage, by file id.
 	storageWait map[string]time.Time
+	// progress: bytes here and in all of the downloads running, by partial file.
+	progress map[string][2]int64
+	// thumbs: thumbnails being made for other members (a few at a time).
+	thumbs chan struct{}
 }
 
 func newTransfers(engine *Engine) *transfers {
@@ -82,6 +86,7 @@ func newTransfers(engine *Engine) *transfers {
 		partials: map[string]*partialState{},
 		links:    map[string]*cloudSource{}, linkWaits: map[string]chan *cloudSource{},
 		putAsked: map[string]time.Time{}, putFailedAt: map[string]time.Time{}, storageWait: map[string]time.Time{},
+		thumbs: make(chan struct{}, 2),
 	}
 }
 
@@ -521,6 +526,12 @@ func (t *transfers) onControl(peer *peerState, kind string, data []byte) {
 			return
 		}
 		go t.serve(peer, packet)
+	case "thumb-request":
+		var packet thumbRequest
+		if json.Unmarshal(data, &packet) != nil {
+			return
+		}
+		go t.serveThumb(peer, packet)
 	case "piece-reject":
 		var packet pieceReject
 		if json.Unmarshal(data, &packet) != nil {
@@ -666,7 +677,20 @@ func (t *transfers) serve(peer *peerState, request pieceRequest) {
 		reject("unavailable")
 		return
 	}
-	// One piece at a time per peer: markers and chunks of a piece stay together.
+	if !t.sendData(peer, request.RequestID, data) {
+		return
+	}
+	t.served.Add(1)
+	t.servedBytes.Add(int64(len(data)))
+	if peer.peer.Relayed() {
+		t.engine.config.Relay.Add(len(data))
+	}
+}
+
+// sendData sends the answer to a request (a piece, a thumbnail): a marker
+// with its size, its chunks, an end marker. One at a time per peer: the
+// markers and chunks of an answer stay together.
+func (t *transfers) sendData(peer *peerState, requestID uint32, data []byte) bool {
 	t.mu.Lock()
 	lock := t.sendLocks[peer.peer.ID]
 	if lock == nil {
@@ -678,26 +702,21 @@ func (t *transfers) serve(peer *peerState, request pieceRequest) {
 	defer lock.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), pieceTimeout)
 	defer cancel()
-	start, _ := json.Marshal(pieceMarker{T: "piece", RequestID: request.RequestID, Size: len(data)})
+	start, _ := json.Marshal(pieceMarker{T: "piece", RequestID: requestID, Size: len(data)})
 	if peer.peer.SendBulkText(ctx, string(start)) != nil {
-		return
+		return false
 	}
 	for sent := 0; sent < len(data); sent += pcp.ChunkData {
 		end := sent + pcp.ChunkData
 		if end > len(data) {
 			end = len(data)
 		}
-		if peer.peer.SendBulk(ctx, pcp.FrameChunk(request.RequestID, data[sent:end])) != nil {
-			return
+		if peer.peer.SendBulk(ctx, pcp.FrameChunk(requestID, data[sent:end])) != nil {
+			return false
 		}
 	}
-	finish, _ := json.Marshal(pieceMarker{T: "piece-end", RequestID: request.RequestID})
-	_ = peer.peer.SendBulkText(ctx, string(finish))
-	t.served.Add(1)
-	t.servedBytes.Add(int64(len(data)))
-	if peer.peer.Relayed() {
-		t.engine.config.Relay.Add(len(data))
-	}
+	finish, _ := json.Marshal(pieceMarker{T: "piece-end", RequestID: requestID})
+	return peer.peer.SendBulkText(ctx, string(finish)) == nil
 }
 
 func copyFile(from, to string) error {

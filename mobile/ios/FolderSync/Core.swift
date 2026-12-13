@@ -134,20 +134,65 @@ enum Core {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String] ?? []
     }
 
-    static func roomFolders() -> [RoomFolder] {
+    /// The first screen: the room's folders and the phone's own.
+    static func home() -> HomeView {
         open()
-        return RoomFolder.parse(FoldersyncRoomFolders())
+        return HomeView(json: FoldersyncHome())
     }
 
-    static func browse(_ folderID: String, _ dir: String) -> BrowseView {
+    /// One level of a folder of the first screen.
+    static func list(_ folderID: String, _ dir: String) -> FolderList {
         open()
-        return BrowseView(json: FoldersyncBrowse(folderID, dir))
+        return FolderList(json: FoldersyncList(folderID, dir))
     }
 
-    static func choose(_ folderID: String, _ path: String, dir: Bool, on: Bool) -> String? {
+    /// A file ready to open, or on its way (call again while it loads).
+    static func fetch(_ folderID: String, _ path: String) -> Fetched {
+        open()
+        return Fetched(json: FoldersyncFetch(folderID, path))
+    }
+
+    /// Keeps a file or folder on the phone (synced both ways), or stops keeping it.
+    static func keep(_ folderID: String, _ path: String, dir: Bool, on: Bool) -> String? {
         open()
         var error: NSError?
-        return FoldersyncChoose(folderID, path, dir, on, &error) ? nil : message(error)
+        return FoldersyncKeep(folderID, path, dir, on, &error) ? nil : message(error)
+    }
+
+    /// Deletes a file or folder that is on the phone (on the computers too).
+    static func delete(_ folderID: String, _ path: String) -> String? {
+        open()
+        var error: NSError?
+        return FoldersyncDelete(folderID, path, &error) ? nil : message(error)
+    }
+
+    /// Copies files the user picked into a folder of the first screen (dir in
+    /// it); they go to the computers. Returns the message to show.
+    static func add(_ urls: [URL], folderID: String, dir: String) -> String {
+        open()
+        let manager = FileManager.default
+        var copied = 0
+        var problem: String?
+        for url in urls where url.isFileURL {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            var error: NSError?
+            let place = FoldersyncPlace(folderID, dir, url.lastPathComponent, &error)
+            guard error == nil, !place.isEmpty else { problem = message(error); continue }
+            let target = URL(fileURLWithPath: place)
+            // Written beside it under a hidden name, then renamed: the sync never sees half a file.
+            let part = target.deletingLastPathComponent().appendingPathComponent(".importing-\(UUID().uuidString).tmp")
+            do {
+                try manager.copyItem(at: url, to: part)
+                try manager.moveItem(at: part, to: target)
+                copied += 1
+            } catch {
+                try? manager.removeItem(at: part)
+                problem = error.localizedDescription
+            }
+        }
+        if copied == 0 { return problem ?? L("share_failed") }
+        return state().connected.isEmpty ? L("added_later") : L("added")
     }
 
     /// Copies files another app shared ("Open in" / the share sheet) into the
@@ -181,7 +226,7 @@ enum Core {
         let leftover = filesRoot.appendingPathComponent("Inbox", isDirectory: true)
         if (try? manager.contentsOfDirectory(atPath: leftover.path))?.isEmpty == true { try? manager.removeItem(at: leftover) }
         guard copied > 0 else { return L("share_failed") }
-        return L("share_saved", URL(fileURLWithPath: inbox).lastPathComponent, String(copied))
+        return state().connected.isEmpty ? L("added_later") : L("added")
     }
 
     static func saveCrash(_ text: String) {
@@ -259,61 +304,133 @@ struct KeptFolder: Identifiable, Hashable {
     }
 }
 
-/// A folder of the room (foldersync.RoomFolders).
-struct RoomFolder: Identifiable, Hashable {
-    var id: String
-    var name: String
-    var devices: [String]
-    var held: Bool
-    var whole: Bool
-    var chosen: Int
-
-    static func parse(_ json: String) -> [RoomFolder] {
-        guard let data = json.data(using: .utf8),
-              let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
-        return list.map { object in
-            RoomFolder(id: object["id"] as? String ?? "", name: object["name"] as? String ?? "",
-                       devices: object["devices"] as? [String] ?? [], held: object["held"] as? Bool ?? false,
-                       whole: object["whole"] as? Bool ?? false, chosen: object["chosen"] as? Int ?? 0)
-        }
-    }
+private func jsonObject(_ json: String) -> [String: Any] {
+    guard let data = json.data(using: .utf8),
+          let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [:] }
+    return object
 }
 
-/// One level of a room folder as the computers have it (foldersync.Browse).
-struct BrowseView {
-    var ready = false
-    var online = false
-    var held = false
-    var whole = false
-    var items: [BrowseItem] = []
+private func int64(_ value: Any?) -> Int64 { (value as? NSNumber)?.int64Value ?? 0 }
+
+/// The first screen (foldersync.Home).
+struct HomeView {
+    var room = ""
+    var computers: [String] = []
+    var folders: [HomeFolder] = []
+    var photosOn = false
+    var photosWaiting = 0
 
     init() {}
 
     init(json: String) {
-        guard let data = json.data(using: .utf8),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
-        ready = object["ready"] as? Bool ?? false
-        online = object["online"] as? Bool ?? false
-        held = object["held"] as? Bool ?? false
-        whole = object["whole"] as? Bool ?? false
-        items = (object["items"] as? [[String: Any]] ?? []).map { item in
-            BrowseItem(name: item["name"] as? String ?? "", path: item["path"] as? String ?? "",
-                       dir: item["dir"] as? Bool ?? false, size: (item["size"] as? NSNumber)?.int64Value ?? 0,
-                       files: item["files"] as? Int ?? 0, chosen: item["chosen"] as? String ?? "none",
-                       here: item["here"] as? Bool ?? false)
+        let object = jsonObject(json)
+        room = object["room"] as? String ?? ""
+        computers = object["computers"] as? [String] ?? []
+        folders = (object["folders"] as? [[String: Any]] ?? []).map(HomeFolder.init)
+        if let photos = object["photos"] as? [String: Any] {
+            photosOn = photos["on"] as? Bool ?? false
+            photosWaiting = photos["waiting"] as? Int ?? 0
         }
     }
 }
 
-struct BrowseItem: Identifiable, Hashable {
+/// A folder of the first screen: the computers' ("computer") or the phone's own ("phone").
+struct HomeFolder: Identifiable, Hashable {
+    var id: String
+    var name: String
+    var kind: String
+    var online: Bool
+    var kept: String
+    var pending: Int
+
+    init(_ object: [String: Any]) {
+        id = object["id"] as? String ?? ""
+        name = object["name"] as? String ?? ""
+        kind = object["kind"] as? String ?? "computer"
+        online = object["online"] as? Bool ?? false
+        kept = object["kept"] as? String ?? "none"
+        pending = object["pending"] as? Int ?? 0
+    }
+
+    init(id: String, name: String, kind: String) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        online = true
+        kept = "none"
+        pending = 0
+    }
+}
+
+/// One level of a folder (foldersync.List).
+struct FolderList {
+    var known = false
+    var online = false
+    var kept = "none"
+    var items: [FolderItem] = []
+
+    init() {}
+
+    init(json: String) {
+        let object = jsonObject(json)
+        known = object["known"] as? Bool ?? false
+        online = object["online"] as? Bool ?? false
+        kept = object["kept"] as? String ?? "none"
+        items = (object["items"] as? [[String: Any]] ?? []).map(FolderItem.init)
+    }
+}
+
+struct FolderItem: Identifiable, Hashable {
     var id: String { path }
     var name: String
     var path: String
     var dir: Bool
     var size: Int64
     var files: Int
-    var chosen: String
-    var here: Bool
+    var mtime: Int64
+    var kept: String
+    /// The file on the phone, to open.
+    var local: String
+    var loading: Bool
+    var done: Int64
+    var total: Int64
+    var uploading: Bool
+    /// A thumbnail a computer made.
+    var thumb: String
+
+    init(_ object: [String: Any]) {
+        name = object["name"] as? String ?? ""
+        path = object["path"] as? String ?? ""
+        dir = object["dir"] as? Bool ?? false
+        size = int64(object["size"])
+        files = object["files"] as? Int ?? 0
+        mtime = int64(object["mtime"])
+        kept = object["kept"] as? String ?? "none"
+        local = object["local"] as? String ?? ""
+        loading = object["loading"] as? Bool ?? false
+        done = int64(object["done"])
+        total = int64(object["total"])
+        uploading = object["uploading"] as? Bool ?? false
+        thumb = object["thumb"] as? String ?? ""
+    }
+}
+
+/// Fetch's answer.
+struct Fetched {
+    var local = ""
+    var loading = false
+    var done: Int64 = 0
+    var total: Int64 = 0
+    var error = ""
+
+    init(json: String) {
+        let object = jsonObject(json)
+        local = object["local"] as? String ?? ""
+        loading = object["loading"] as? Bool ?? false
+        done = int64(object["done"])
+        total = int64(object["total"])
+        error = object["error"] as? String ?? ""
+    }
 }
 
 /// The user's choices.
@@ -326,10 +443,21 @@ enum Prefs {
         set { defaults.set(newValue, forKey: "backup") }
     }
 
-    /// Which photos: all of them (automatically), or only those the user picks.
-    static var picking: Bool {
-        get { defaults.bool(forKey: "picking") }
-        set { defaults.set(newValue, forKey: "picking") }
+    /// The phone was asked once whether its new photos go to the computer by themselves.
+    static var askedPhotos: Bool {
+        get { defaults.bool(forKey: "askedPhotos") }
+        set { defaults.set(newValue, forKey: "askedPhotos") }
+    }
+
+    /// Before 0.10, photos could be sent "only those I pick": that is "+" now,
+    /// so whoever chose it does not get every photo sent by themselves.
+    static func migrate() {
+        if defaults.bool(forKey: "picking") {
+            defaults.removeObject(forKey: "picking")
+            backup = false
+            askedPhotos = true
+        }
+        if backup { askedPhotos = true }
     }
 
     /// Use mobile data too (Wi-Fi only until allowed).

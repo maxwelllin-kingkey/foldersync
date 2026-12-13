@@ -18,10 +18,23 @@ object Prefs {
   fun backup(context: Context) = prefs(context).getBoolean("backup", false)
   fun setBackup(context: Context, on: Boolean) = prefs(context).edit().putBoolean("backup", on).apply()
 
-  /** Which photos: "all" of them (automatically), or only those the user picks ("selected"). */
-  fun scope(context: Context) = prefs(context).getString("scope", "all") ?: "all"
-  fun setScope(context: Context, scope: String) = prefs(context).edit().putString("scope", scope).apply()
-  fun picking(context: Context) = scope(context) == "selected"
+  /** The phone was asked once whether its new photos go to the computer by themselves. */
+  fun askedPhotos(context: Context) = prefs(context).getBoolean("askedPhotos", false)
+  fun setAskedPhotos(context: Context) = prefs(context).edit().putBoolean("askedPhotos", true).apply()
+
+  /**
+   * Before 0.10, photos could be sent "only those I pick": that is "+" now,
+   * so whoever chose it does not get every photo sent by themselves (the
+   * copies made for it go: the photos themselves are in the phone's gallery).
+   */
+  fun migrate(context: Context) {
+    val prefs = prefs(context)
+    if (prefs.getString("scope", "all") == "selected") {
+      prefs.edit().remove("scope").putBoolean("backup", false).putBoolean("askedPhotos", true).apply()
+      java.io.File(context.filesDir, "picked").deleteRecursively()
+    }
+    if (backup(context)) setAskedPhotos(context)
+  }
 
   /** Also Pictures and Movies (screenshots, screen recordings, saved images), not only the camera's DCIM. */
   fun others(context: Context) = prefs(context).getBoolean("others", true)
@@ -98,8 +111,8 @@ object Photos {
   /** Without it, the copies lose where each photo was taken. */
   fun locationGranted(context: Context) = granted(context, Manifest.permission.ACCESS_MEDIA_LOCATION)
 
-  /** Backing up is on and can work: all photos may be read, or only the picked ones are sent (no access needed). */
-  fun ready(context: Context) = Prefs.backup(context) && (Prefs.picking(context) || access(context) == Access.Full)
+  /** Sending photos by themselves is on and can work: all photos may be read. */
+  fun ready(context: Context) = Prefs.backup(context) && access(context) == Access.Full
 
   /** Something to sync in the background: the photos, or files kept of the room's folders. */
   fun anything(context: Context) =
@@ -113,13 +126,8 @@ object Photos {
   fun apply(context: Context): String? {
     val folders = JSONArray()
     // With some photos allowed, the others are out of sight, not deleted.
-    Core.setPhotosComplete(access(context) == Access.Full && !Prefs.picking(context))
-    if (ready(context) && Prefs.picking(context)) {
-      // Only the picked ones: their copies, as a folder of their own.
-      val name = Core.state().device.ifEmpty { Core.deviceName(context) }
-      val picked = Picked.folder(context).also { it.mkdirs() }
-      folders.put(JSONObject().put("name", t(R.string.folder_picked, name)).put("path", picked.path).put("key", "picked"))
-    } else if (ready(context)) {
+    Core.setPhotosComplete(access(context) == Access.Full)
+    if (ready(context)) {
       val name = Core.state().device.ifEmpty { Core.deviceName(context) }
       val wanted = mutableListOf(Environment.DIRECTORY_DCIM to t(R.string.folder_camera, name))
       if (Prefs.others(context)) {

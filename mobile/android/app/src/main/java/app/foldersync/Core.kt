@@ -108,9 +108,17 @@ object Core {
     List(list.length()) { list.getString(it) }
   }.getOrDefault(emptyList())
 
-  fun roomFolders(): List<RoomFolder> = runCatching { RoomFolder.parse(Foldersync.roomFolders()) }.getOrDefault(emptyList())
-  fun browse(folderId: String, dir: String): BrowseView = runCatching { BrowseView.parse(Foldersync.browse(folderId, dir)) }.getOrDefault(BrowseView())
-  fun choose(folderId: String, path: String, dir: Boolean, on: Boolean) = change { Foldersync.choose(folderId, path, dir, on) }
+  /** The first screen: the room's folders and the phone's own. */
+  fun home(): HomeView = runCatching { HomeView.parse(Foldersync.home()) }.getOrDefault(HomeView())
+  /** One level of a folder of the first screen. */
+  fun list(folderId: String, dir: String): FolderList = runCatching { FolderList.parse(Foldersync.list(folderId, dir)) }.getOrDefault(FolderList())
+  /** A file ready to open, or on its way (ask again while it loads). */
+  fun fetch(folderId: String, path: String): Fetched =
+    runCatching { Fetched.parse(Foldersync.fetch(folderId, path)) }.getOrElse { Fetched("", false, 0, 0, it.message ?: "") }
+  /** Keeps a file or folder on the phone (synced both ways), or stops keeping it. */
+  fun keep(folderId: String, path: String, dir: Boolean, on: Boolean) = change { Foldersync.keep(folderId, path, dir, on) }
+  /** Deletes a file or folder that is on the phone (on the computers too). */
+  fun delete(folderId: String, path: String) = change { Foldersync.delete(folderId, path) }
 }
 
 /** What the sync reports (foldersync.State). */
@@ -142,8 +150,6 @@ data class PhoneState(
   // Looked up by the screen (off its main thread), not by the sync:
   /** On a network not to use now (see Network.held). */
   val held: Boolean = false,
-  /** Picked photos still waiting for a computer. */
-  val pickedWaiting: Int = 0,
 ) {
   /** Files of the kept folders still on their way, either way. */
   val keptBusy: Int get() = kept.sumOf { it.pending + it.incoming }

@@ -1,9 +1,9 @@
 import XCTest
 
 /// The simulator test's phone (e2e.sh): the app joins the stand-in
-/// computer's room, photo access is allowed as a person would (iOS's own
-/// prompt), the photos are backed up, and a file of the computer's folder
-/// chosen comes to the iPhone.
+/// computer, photo access is allowed as a person would (iOS's own prompt),
+/// the photos are sent, a file of the computer's folder opens in the app,
+/// and kept, comes to stay on the iPhone.
 final class BackupUITests: XCTestCase {
     /// For the App Store's iPad pictures (e2e.sh): the app joins the room and
     /// iOS's photo prompt is answered, nothing else, so the pictures taken
@@ -47,42 +47,53 @@ final class BackupUITests: XCTestCase {
                 button.tap()
             }
         }
-        // Every photo backed up: "已備份 N / N 個". (Not "全部都已備份": the
-        // stand-in computer leaves once it has them all, and the screen then
-        // says it waits for a computer.)
-        let progress = app.staticTexts["progress"]
+        // Every photo sent: the photos row says so ("都已傳到電腦").
+        let photos = app.buttons["photos-status"]
         let deadline = Date().addingTimeInterval(420)
         var last = ""
         while Date() < deadline {
-            if progress.exists {
-                last = progress.label
-                let numbers = last.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-                if numbers.count == 2, numbers[0] > 0, numbers[0] == numbers[1] { break }
+            if photos.exists {
+                last = photos.label
+                if last.contains("都已傳到電腦") { break }
             }
             Thread.sleep(forTimeInterval: 1)
         }
-        let numbers = last.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-        XCTAssertTrue(numbers.count == 2 && numbers[0] > 0 && numbers[0] == numbers[1], "the photos were not backed up: \(last)")
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        XCTAssertTrue(last.contains("都已傳到電腦"), "the photos were not sent: \(last)")
+        snap(app, "home")
 
-        // A file of the computer's folder chosen: it comes to the iPhone (e2e.sh
-        // looks for it in the app's Documents), the rest of the folder not.
-        let choose = app.buttons["choose-files"]
-        for _ in 0..<8 where !choose.exists { app.swipeUp() }
-        XCTAssertTrue(choose.waitForExistence(timeout: 10), "no way to choose files")
-        choose.tap()
-        let folder = app.buttons["room-folder-share"]
+        // The computer's folder, as a file browser.
+        let folder = app.buttons["folder-share"]
         XCTAssertTrue(folder.waitForExistence(timeout: 60), "the computer's folder is not listed")
         folder.tap()
-        let check = app.buttons["check-notes.txt"]
-        XCTAssertTrue(check.waitForExistence(timeout: 60), "the computer's files are not listed")
-        check.tap()
-        let here = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "已在手機上")).firstMatch
-        XCTAssertTrue(here.waitForExistence(timeout: 120), "the chosen file did not come to the iPhone")
-        let chosen = XCTAttachment(screenshot: app.screenshot())
-        chosen.lifetime = .keepAlways
-        add(chosen)
+        let file = app.buttons["file-notes.txt"]
+        XCTAssertTrue(file.waitForExistence(timeout: 60), "the computer's files are not listed")
+        snap(app, "folder")
+
+        // A file opens in the app (Quick Look), without being kept.
+        file.tap()
+        // Quick Look's own "Done" (the app's screens have none here).
+        let close = app.buttons["完成"]
+        let shown = close.waitForExistence(timeout: 90)
+        snap(app, "opened")
+        XCTAssertTrue(shown, "the file did not open in the app")
+        if shown { close.tap() }
+
+        // Kept on the phone: it stays there (e2e.sh looks for it in the app's Documents), the rest of the folder not.
+        XCTAssertTrue(file.waitForExistence(timeout: 10))
+        file.press(forDuration: 1.2)
+        let keep = app.buttons["留在手機"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 10), "no way to keep the file on the phone")
+        keep.tap()
+        let kept = NSPredicate(format: "label CONTAINS %@", "留在手機")
+        expectation(for: kept, evaluatedWith: file)
+        waitForExpectations(timeout: 60)
+        snap(app, "kept")
+    }
+
+    private func snap(_ app: XCUIApplication, _ name: String) {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = name
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
     }
 }

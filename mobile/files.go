@@ -90,7 +90,28 @@ func SetFilesRoot(root string) error {
 // heldFolder is the room folder of that id this phone keeps files of.
 func heldFolder(folders []engine.FolderConfig, id string) (engine.FolderConfig, bool) {
 	for _, folder := range folders {
-		if folder.ID == id && folder.Access == "" {
+		if folder.ID == id && folder.Access == "" && !idle(folder) {
+			return folder, true
+		}
+	}
+	return engine.FolderConfig{}, false
+}
+
+// nothingChosen is what an idle folder chooses: a name no file has. A room
+// folder of which the phone no longer keeps anything, one file left out
+// after another (files opened, files added that the computers now have),
+// stays synced with nothing chosen rather than leave the sync, which would
+// restart it (and drop every connection for a moment).
+const nothingChosen = ".foldersync-nothing"
+
+func idle(folder engine.FolderConfig) bool {
+	return len(folder.Only) == 1 && folder.Only[0] == nothingChosen
+}
+
+// idleFolder is the idle room folder of that id, if there is one.
+func idleFolder(folders []engine.FolderConfig, id string) (engine.FolderConfig, bool) {
+	for _, folder := range folders {
+		if folder.ID == id && folder.Access == "" && idle(folder) {
 			return folder, true
 		}
 	}
@@ -104,6 +125,9 @@ type selection map[string]bool
 func selectionOf(folder engine.FolderConfig, held bool) selection {
 	chosen := selection{}
 	if !held {
+		return chosen
+	}
+	if idle(folder) {
 		return chosen
 	}
 	if len(folder.Only) == 0 {
@@ -216,7 +240,9 @@ func RoomFolders() string {
 			continue // the phone's own (shown with the files it keeps)
 		}
 		view := roomFolderView{RoomFolder: item}
-		if folder, held := heldFolder(folders, item.ID); held {
+		folder, held := heldFolder(folders, item.ID)
+		view.Held = held
+		if held {
 			view.Path = folder.Path
 			view.Whole = len(folder.Only) == 0
 			view.Chosen = len(folder.Only)
@@ -422,13 +448,21 @@ func Choose(folderID, path string, dir, on bool) error {
 		return nil // nothing changes
 	}
 	if len(chosen) == 0 {
-		if held {
+		switch {
+		case !held:
+			return nil
+		case key == "":
 			return stopKeeping(r, sync, folder, entries)
 		}
-		return nil
+		// The last file or folder left out: the folder stays, idle.
+		chosen = selection{nothingChosen: true}
 	}
 	if !held {
-		folder = engine.FolderConfig{ID: folderID, Name: name, Path: newFilesPath(config, name)}
+		if before, ok := idleFolder(config.Folders, folderID); ok {
+			folder = before
+		} else {
+			folder = engine.FolderConfig{ID: folderID, Name: name, Path: newFilesPath(config, name)}
+		}
 	}
 	folder.Only = chosen.only()
 	if err := r.ChangeLive(func(c *app.Config) error {
@@ -448,7 +482,20 @@ func Choose(folderID, path string, dir, on bool) error {
 		return err
 	}
 	removeCopies(folder.Path, dropped, entries)
+	if idle(folder) {
+		removeEmptyBelow(folder.Path)
+	}
 	return nil
+}
+
+// removeEmptyBelow removes the empty folders inside root (not root itself).
+func removeEmptyBelow(root string) {
+	entries, _ := os.ReadDir(root)
+	for _, entry := range entries {
+		if entry.IsDir() && entry.Name() != engine.TrashDir {
+			removeEmptyDirs(filepath.Join(root, entry.Name()))
+		}
+	}
 }
 
 // stopKeeping stops syncing a room folder: the phone's copies go (but for
@@ -759,7 +806,7 @@ type keptFolder struct {
 func keptFolders(config app.Config, status engine.Status) []keptFolder {
 	out := []keptFolder{}
 	for _, folder := range config.Folders {
-		if folder.Access != "" {
+		if folder.Access != "" || idle(folder) {
 			continue
 		}
 		kept := keptFolder{ID: folder.ID, Name: folder.Name, Path: folder.Path}

@@ -12,6 +12,7 @@ struct FolderSyncApp: App {
 
     init() {
         Core.deviceName = UIDevice.current.name
+        Prefs.migrate()
         CrashWatch.shared.start()
         Backup.register()
         _ = NetworkWatch.shared
@@ -19,6 +20,7 @@ struct FolderSyncApp: App {
         // The automatic test (an iOS simulator on CI): a website and a room of its own.
         if let origin = environment["FOLDERSYNC_TEST_ORIGIN"], let room = environment["FOLDERSYNC_TEST_ROOM"] {
             Prefs.backup = true
+            Prefs.askedPhotos = true
             Prefs.mobileData = true
             Core.queue.sync {
                 _ = Core.setErrorReports(false)
@@ -60,9 +62,9 @@ final class AppModel: ObservableObject {
     @Published var network = 0
     @Published var backup = Prefs.backup
     @Published var mobileData = Prefs.mobileData
-    @Published var picking = Prefs.picking
-    /// What happened to files another app shared (shown once).
-    @Published var received: String?
+    @Published var home = HomeView()
+    /// A short message shown for a moment (files added, …).
+    @Published var toast: String?
     /// A room's QR code link the app was opened with, until handled.
     @Published var opened: String?
     private var poll: Task<Void, Never>?
@@ -81,6 +83,9 @@ final class AppModel: ObservableObject {
                     while !Task.isCancelled {
                         let state = await Core.run { Core.state() }
                         self?.state = state
+                        if !state.room.isEmpty {
+                            self?.home = await Core.run { Core.home() }
+                        }
                         self?.authorization = PhotoBackup.authorization
                         try? await Task.sleep(nanoseconds: 1_000_000_000)
                     }
@@ -124,22 +129,6 @@ final class AppModel: ObservableObject {
         Backup.schedule()
     }
 
-    func setPicking(_ on: Bool) {
-        picking = on
-        Prefs.picking = on
-        if !on && PhotoBackup.authorization == .notDetermined { requestPhotos() }
-        Backup.schedule()
-    }
-
-    /// With some photos allowed: the system's picker of which.
-    func pickLimited() {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let root = scene.keyWindow?.rootViewController else { return }
-        var top = root
-        while let shown = top.presentedViewController { top = shown }
-        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: top)
-    }
-
     func setMobileData(_ on: Bool) {
         mobileData = on
         Prefs.mobileData = on
@@ -154,10 +143,38 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Files another app shared: into the phone's own folder.
     func receive(_ urls: [URL]) {
+        add(urls, folderID: nil, dir: "")
+    }
+
+    /// Copies files into a folder (dir in it), or the phone's own (folderID nil).
+    func add(_ urls: [URL], folderID: String?, dir: String, then cleanup: (() -> Void)? = nil) {
         Task {
-            received = await Core.run { Core.receive(urls) }
-            state = await Core.run { Core.state() }
+            toast = await Core.run {
+                folderID.map { Core.add(urls, folderID: $0, dir: dir) } ?? Core.receive(urls)
+            }
+            cleanup?()
+            home = await Core.run { Core.home() }
+        }
+    }
+
+    /// Photos and videos picked (as they are: never converted) into a folder.
+    func add(_ items: [PhotosPickerItem], folderID: String?, dir: String) {
+        Task {
+            var urls: [URL] = []
+            for item in items {
+                if let picked = try? await item.loadTransferable(type: PickedFile.self) {
+                    urls.append(picked.url)
+                }
+            }
+            guard !urls.isEmpty else {
+                toast = L("share_failed")
+                return
+            }
+            add(urls, folderID: folderID, dir: dir) {
+                for url in urls { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            }
         }
     }
 
@@ -170,6 +187,7 @@ final class AppModel: ObservableObject {
     func leave() async {
         _ = await Core.run { Core.leave() }
         state = await Core.run { Core.state() }
+        home = HomeView()
     }
 
     func rename(_ name: String) async -> String? {
@@ -180,6 +198,25 @@ final class AppModel: ObservableObject {
 
     func setErrorReports(_ on: Bool) {
         Core.queue.async { _ = Core.setErrorReports(on) }
+    }
+}
+
+/// A photo or video picked, copied out of the picker as it is.
+struct PickedFile: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { try copy($0.file) }
+        FileRepresentation(importedContentType: .image) { try copy($0.file) }
+        FileRepresentation(importedContentType: .item) { try copy($0.file) }
+    }
+
+    private static func copy(_ file: URL) throws -> PickedFile {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("picked-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let copy = folder.appendingPathComponent(file.lastPathComponent)
+        try FileManager.default.copyItem(at: file, to: copy)
+        return PickedFile(url: copy)
     }
 }
 

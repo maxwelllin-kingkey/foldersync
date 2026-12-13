@@ -149,16 +149,21 @@ func (t *transfers) swarmDownload(ctx context.Context, peers []*peerState, entry
 		return err
 	}
 	defer file.Close()
+	defer t.noteProgress(partial, -1, 0)
 
 	var mu sync.Mutex
 	changed := sync.NewCond(&mu)
 	inflight := map[int]bool{}
 	missing := 0
-	for _, have := range held {
+	var got int64
+	for piece, have := range held {
 		if !have {
 			missing++
+		} else {
+			got += pieceLength(entry, piece)
 		}
 	}
+	t.noteProgress(partial, got, entry.Size)
 	var failure error
 	// pick: the next piece s can give; waits while a piece in flight elsewhere might come back.
 	pick := func(s *source) (int, bool) {
@@ -224,6 +229,8 @@ func (t *transfers) swarmDownload(ctx context.Context, peers []*peerState, entry
 			} else {
 				held[piece] = true
 				missing--
+				got += int64(len(data))
+				t.noteProgress(partial, got, entry.Size)
 			}
 			changed.Broadcast()
 		}
@@ -364,4 +371,51 @@ func (t *transfers) openPartial(partial string, entry index.Entry, hashes []stri
 		}
 	}
 	return file, held, nil
+}
+
+// pieceLength is the length of piece of entry's content.
+func pieceLength(entry index.Entry, piece int) int64 {
+	offset := int64(piece) * entry.PieceSize
+	if offset+entry.PieceSize > entry.Size {
+		return entry.Size - offset
+	}
+	return entry.PieceSize
+}
+
+// noteProgress keeps how much of a download into partial is here (done < 0:
+// it ended).
+func (t *transfers) noteProgress(partial string, done, total int64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if done < 0 {
+		delete(t.progress, partial)
+		return
+	}
+	if t.progress == nil {
+		t.progress = map[string][2]int64{}
+	}
+	t.progress[partial] = [2]int64{done, total}
+}
+
+// Progress is how far a download of path in a folder has come: done and
+// total bytes, and whether one is queued or running (done is 0 until its
+// pieces start arriving, and stays 0 for a download from storage).
+func (e *Engine) Progress(folderID, path string) (done, total int64, wanted bool) {
+	folder := e.folder(folderID)
+	if folder == nil {
+		return 0, 0, false
+	}
+	if !e.transfers.wanted(folder, path) {
+		return 0, 0, false
+	}
+	partial := e.fullPath(folder, path) + index.PartialSuffix
+	e.transfers.mu.Lock()
+	defer e.transfers.mu.Unlock()
+	if p, ok := e.transfers.progress[partial]; ok {
+		return p[0], p[1], true
+	}
+	if job := e.transfers.jobs[jobKey(folder, path)]; job != nil {
+		total = job.entry.Size
+	}
+	return 0, total, true
 }

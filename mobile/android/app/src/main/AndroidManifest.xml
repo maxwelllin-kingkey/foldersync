@@ -73,5 +73,13 @@
         <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
       </intent-filter>
     </provider>
+    <!-- A file the user opens in the app goes to the app that shows it, read-only. -->
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="app.foldersync.open"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/open_paths" />
+    </provider>
   </application>
 </manifest>

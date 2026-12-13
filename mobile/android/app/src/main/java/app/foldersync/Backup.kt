@@ -43,7 +43,7 @@ object Backup {
       PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
       PeriodicWorkRequestBuilder<BackupWorker>(15, TimeUnit.MINUTES).setConstraints(constraints(context)).build(),
     )
-    if (Photos.ready(context) && !Prefs.picking(context)) watchNewPhotos(context, ExistingWorkPolicy.REPLACE)
+    if (Photos.ready(context)) watchNewPhotos(context, ExistingWorkPolicy.REPLACE)
     else work.cancelUniqueWork(NEW_PHOTOS)
   }
 
@@ -93,7 +93,6 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
         while (!isStopped) {
           delay(3_000)
           val now = System.currentTimeMillis()
-          Picked.cleanup(context)
           val state = Core.state()
           if (state.connected.isNotEmpty()) lastDevice = now
           if (Triple(state.backed, state.served, state.keptBusy) != moved) {
@@ -120,7 +119,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
       return Result.success()
     } finally {
       // The next added photo wakes the app again (this run is the one that was waiting).
-      if (Backup.isNewPhotosRun(tags) && Photos.ready(context) && !Prefs.picking(context)) {
+      if (Backup.isNewPhotosRun(tags) && Photos.ready(context)) {
         Backup.watchNewPhotos(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
       }
     }

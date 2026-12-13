@@ -74,6 +74,7 @@ func Start() error {
 		meter.restarted()
 		runner.Start()
 		running, openedAt = true, time.Now()
+		go pruneCache()
 	}
 	return nil
 }
@@ -410,6 +411,7 @@ func State() string {
 	out.Photos.Progress = backup.progress(folders)
 	if isRunning {
 		adoptNew(r)
+		sweep(r)
 	}
 	out.Files = keptFolders(r.Config(), state.Sync)
 	out.Served = state.Sync.Served

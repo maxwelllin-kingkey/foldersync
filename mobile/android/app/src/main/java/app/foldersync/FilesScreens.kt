@@ -1,340 +1,342 @@
 package app.foldersync
 
 import android.content.Intent
-import android.provider.DocumentsContract
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.ThumbnailUtils
 import android.text.format.Formatter
+import android.util.LruCache
+import android.util.Size
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** The pages besides the main one. */
-sealed interface Page {
-  /** The room's folders, to choose files of. */
-  data object Choose : Page
-  /** One level of a room folder as the computers have it, with what is chosen. */
-  data class Browse(val folderId: String, val name: String, val dir: String) : Page
-  /** The phone's copy of a kept folder: the file manager. */
-  data class Local(val name: String, val root: File, val dir: File) : Page
-}
-
-/** The main page's card: the kept folders, and choosing more. */
+/** One level of a folder of the first screen ("" its top). */
 @Composable
-fun FilesCard(activity: MainActivity, state: PhoneState, go: (Page) -> Unit) {
-  Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(t(R.string.files_section), fontWeight = FontWeight.SemiBold)
-      if (state.kept.isEmpty()) {
-        Text(t(R.string.files_intro))
-      }
-      for (folder in state.kept) {
-        Row(
-          Modifier.fillMaxWidth().clickable { go(Page.Local(folder.name, File(folder.path), File(folder.path))) }
-            .padding(vertical = 6.dp).testTag("kept-${folder.name}"),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(Modifier.weight(1f)) {
-            Text("📁 ${folder.name}")
-            val busy = folder.pending + folder.incoming
-            Text(
-              if (busy > 0) t(R.string.files_syncing, folder.files, busy) else t(R.string.files_count, folder.files),
-              style = MaterialTheme.typography.bodySmall,
-            )
-          }
-          Text(t(R.string.open), color = MaterialTheme.colorScheme.primary)
-        }
-      }
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { go(Page.Choose) }, modifier = Modifier.testTag("choose-files")) { Text(t(R.string.choose_files)) }
-      }
-      if (state.kept.isNotEmpty()) Text(
-        t(R.string.files_app_note),
-        style = MaterialTheme.typography.bodySmall,
-      )
-      Text(t(R.string.inbox_note, t(R.string.inbox_name)), style = MaterialTheme.typography.bodySmall)
-    }
-  }
-}
-
-@Composable
-private fun PageHeader(title: String, back: () -> Unit) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    TextButton(onClick = back, modifier = Modifier.testTag("back")) { Text(t(R.string.back)) }
-    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-      maxLines = 1, overflow = TextOverflow.Ellipsis)
-  }
-}
-
-/** The room's folders: which to choose files of. */
-@Composable
-fun ChoosePage(state: PhoneState, go: (Page) -> Unit, back: () -> Unit) {
-  var folders by remember { mutableStateOf<List<RoomFolder>?>(null) }
-  LaunchedEffect(Unit) {
-    while (true) {
-      folders = withContext(Dispatchers.IO) { Core.roomFolders() }
-      delay(2_000)
-    }
-  }
-  PageHeader(t(R.string.choose_files), back)
-  Text(t(R.string.choose_intro))
-  val list = folders
-  when {
-    list == null -> Text(t(R.string.loading))
-    list.isEmpty() && state.connected.isEmpty() && state.held -> Text(Network.HELD_TEXT)
-    list.isEmpty() && state.connected.isEmpty() -> Text(t(R.string.no_computer_folders))
-    list.isEmpty() -> Text(t(R.string.no_room_folders))
-  }
-  for (folder in list.orEmpty()) {
-    Card(Modifier.fillMaxWidth().clickable { go(Page.Browse(folder.id, folder.name, "")) }.testTag("room-folder-${folder.name}")) {
-      Column(Modifier.padding(16.dp)) {
-        Text("📁 ${folder.name}", fontWeight = FontWeight.SemiBold)
-        Text(
-          when {
-            folder.whole -> t(R.string.folder_whole)
-            folder.held -> t(R.string.folder_chosen, folder.chosen)
-            else -> t(R.string.folder_none)
-          } + if (folder.devices.isNotEmpty()) t(R.string.folder_on, folder.devices.joinToString(t(R.string.list_separator))) else t(R.string.folder_offline),
-          style = MaterialTheme.typography.bodySmall,
-        )
-      }
-    }
-  }
-}
-
-/** One level of a room folder, each file and folder with a box to choose it. */
-@Composable
-fun BrowsePage(activity: MainActivity, page: Page.Browse, go: (Page) -> Unit, back: () -> Unit) {
-  var view by remember(page) { mutableStateOf<BrowseView?>(null) }
-  var error by remember(page) { mutableStateOf<String?>(null) }
+fun FolderScreen(activity: MainActivity, folder: HomeFolder, dir: String, go: (Page) -> Unit) {
+  var list by remember(folder.id, dir) { mutableStateOf<FolderList?>(null) }
+  // The file tapped, until it is here to open.
+  var opening by remember(folder.id, dir) { mutableStateOf<String?>(null) }
+  var deleting by remember { mutableStateOf<FolderItem?>(null) }
+  var problem by remember { mutableStateOf<String?>(null) }
   var tick by remember { mutableIntStateOf(0) }
   val scope = rememberCoroutineScope()
-  LaunchedEffect(page, tick) {
-    while (true) {
-      view = withContext(Dispatchers.IO) { Core.browse(page.folderId, page.dir) }
-      delay(2_000)
+  val open: suspend (String) -> Unit = { path ->
+    val fetched = withContext(Dispatchers.IO) { Core.fetch(folder.id, path) }
+    if (opening == path) {
+      if (fetched.local.isNotEmpty()) {
+        opening = null
+        activity.openFile(File(fetched.local))
+      } else if (fetched.error.isNotEmpty()) {
+        opening = null
+        problem = fetched.error
+      }
     }
   }
-  val choose: (String, Boolean, Boolean) -> Unit = { path, dir, on ->
+  LaunchedEffect(folder.id, dir, tick) {
+    while (true) {
+      list = withContext(Dispatchers.IO) { Core.list(folder.id, dir) }
+      opening?.let { open(it) }
+      delay(1_500)
+    }
+  }
+  val change: (() -> String?) -> Unit = { action ->
     scope.launch {
-      error = withContext(Core.serial) { Core.choose(page.folderId, path, dir, on) }
+      problem = withContext(Core.serial) { action() }
       activity.settingsChanged()
       tick++
     }
   }
-  PageHeader(if (page.dir.isEmpty()) page.name else page.name + "/" + page.dir, back)
-  val current = view
-  if (current == null) {
-    Text(t(R.string.loading))
-    return
-  }
-  if (!current.online) Text(t(R.string.browse_offline), color = MaterialTheme.colorScheme.error)
-  else if (!current.ready) Text(t(R.string.browse_reading))
-  error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  if (page.dir.isEmpty()) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Checkbox(checked = current.whole, onCheckedChange = { choose("", true, it) }, modifier = Modifier.testTag("whole"))
-      Text(t(R.string.whole_folder), Modifier.weight(1f))
-    }
-    HorizontalDivider()
-  }
-  if (current.ready && current.items.isEmpty()) Text(t(R.string.empty_here))
-  for (item in current.items) {
-    Row(Modifier.fillMaxWidth().testTag("item-${item.name}"), verticalAlignment = Alignment.CenterVertically) {
-      val box = when (item.chosen) {
-        "all" -> ToggleableState.On
-        "some" -> ToggleableState.Indeterminate
-        else -> ToggleableState.Off
-      }
-      TriStateCheckbox(state = box, onClick = { choose(item.path, item.dir, box != ToggleableState.On) },
-        modifier = Modifier.testTag("check-${item.name}"))
-      Column(
-        Modifier.weight(1f).let { if (item.dir) it.clickable { go(Page.Browse(page.folderId, page.name, item.path)) } else it }
-          .padding(vertical = 8.dp),
-      ) {
-        Text((if (item.dir) "📁 " else "") + item.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(
-          if (item.dir) t(R.string.dir_summary, item.files, Formatter.formatShortFileSize(activity, item.size))
-          else Formatter.formatShortFileSize(activity, item.size) + when {
-            item.here -> t(R.string.file_here)
-            item.chosen == "all" -> t(R.string.file_downloading)
-            else -> ""
-          },
-          style = MaterialTheme.typography.bodySmall,
-        )
-      }
-      if (item.dir) Text("›", Modifier.padding(horizontal = 8.dp))
-    }
-  }
-}
-
-/**
- * The phone's copy of a kept folder, as a file manager: open, share, rename,
- * delete, make a folder, add files. Each change is synced to the computers.
- */
-@Composable
-fun LocalPage(activity: MainActivity, page: Page.Local, go: (Page) -> Unit, back: () -> Unit) {
-  var tick by remember { mutableIntStateOf(0) }
-  var entries by remember(page) { mutableStateOf<List<File>>(emptyList()) }
-  LaunchedEffect(page, tick) {
-    while (true) {
-      entries = withContext(Dispatchers.IO) { LocalFiles.list(page.dir) }
-      delay(2_000)
-    }
-  }
-  var renaming by remember { mutableStateOf<File?>(null) }
-  var deleting by remember { mutableStateOf<File?>(null) }
-  var making by remember { mutableStateOf(false) }
-  val scope = rememberCoroutineScope()
-  val add = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-    if (uris.isNotEmpty()) scope.launch {
-      withContext(Dispatchers.IO) { LocalFiles.importInto(activity, page.dir, uris) }
-      tick++
-    }
-  }
-  val relative = page.dir.relativeTo(page.root).path.replace(File.separatorChar, '/')
-  PageHeader(if (relative.isEmpty()) page.name else page.name + "/" + relative, back)
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    OutlinedButton(onClick = { add.launch(arrayOf("*/*")) }, modifier = Modifier.testTag("add-files")) { Text(t(R.string.add_files)) }
-    OutlinedButton(onClick = { making = true }, modifier = Modifier.testTag("new-folder")) { Text(t(R.string.new_folder)) }
-  }
-  if (entries.isEmpty()) Text(t(R.string.empty_here))
-  for (file in entries) {
-    var menu by remember(file) { mutableStateOf(false) }
-    Row(
-      Modifier.fillMaxWidth().clickable {
-        if (file.isDirectory) go(page.copy(dir = file)) else activity.openFile(file)
-      }.padding(vertical = 8.dp).testTag("file-${file.name}"),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Column(Modifier.weight(1f)) {
-        Text((if (file.isDirectory) "📁 " else "") + file.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(
-          (if (file.isDirectory) "" else Formatter.formatShortFileSize(activity, file.length()) + "・") +
-            modified(file.lastModified()),
-          style = MaterialTheme.typography.bodySmall,
-        )
-      }
-      Box {
-        TextButton(onClick = { menu = true }, modifier = Modifier.testTag("menu-${file.name}")) { Text("⋮") }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-          if (!file.isDirectory) {
-            DropdownMenuItem(text = { Text(t(R.string.open)) }, onClick = { menu = false; activity.openFile(file) })
-            DropdownMenuItem(text = { Text(t(R.string.share)) }, onClick = { menu = false; activity.shareFile(file) })
-          }
-          DropdownMenuItem(text = { Text(t(R.string.rename)) }, onClick = { menu = false; renaming = file })
-          DropdownMenuItem(text = { Text(t(R.string.delete)) }, onClick = { menu = false; deleting = file }, modifier = Modifier.testTag("delete"))
+  val current = list
+  Box(Modifier.fillMaxSize()) {
+    if (current == null || !current.known && current.items.isEmpty()) {
+      CircularProgressIndicator(Modifier.align(Alignment.Center))
+    } else {
+      LazyColumn(Modifier.fillMaxSize()) {
+        if (!folder.phone && !current.online) item {
+          Text(t(R.string.folder_offline_note), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
+        if (current.items.isEmpty()) item {
+          Text(t(R.string.empty_here), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(current.items, key = { it.path }) { item ->
+          ItemRow(
+            item, folder.phone, opening == item.path,
+            tap = {
+              if (item.dir) go(Page.Folder(folder, item.path))
+              else {
+                opening = item.path
+                scope.launch { open(item.path) }
+              }
+            },
+            share = { activity.shareFile(File(item.local)) },
+            keep = { on -> change { Core.keep(folder.id, item.path, item.dir, on) } },
+            delete = { deleting = item },
+          )
+        }
+        item { Box(Modifier.padding(48.dp)) }
       }
     }
+    AddButton(activity, folder.id, dir, Modifier.align(Alignment.BottomEnd)) { tick++ }
   }
-  if (making) NameDialog(t(R.string.new_folder), "", { making = false }) { name ->
-    if (File(page.dir, name).exists()) t(R.string.name_taken) else if (File(page.dir, name).mkdirs()) null.also { tick++ } else t(R.string.cannot_create)
-  }
-  renaming?.let { file ->
-    NameDialog(t(R.string.rename), file.name, { renaming = null }) { name ->
-      val target = File(file.parentFile, name)
-      if (target.exists()) t(R.string.name_taken) else if (file.renameTo(target)) null.also { tick++ } else t(R.string.cannot_rename)
-    }
-  }
-  deleting?.let { file ->
+  deleting?.let { item ->
     AlertDialog(
       onDismissRequest = { deleting = null },
-      title = { Text(t(R.string.delete_title, file.name)) },
+      title = { Text(t(R.string.delete_title, item.name)) },
       text = { Text(t(R.string.delete_body)) },
       confirmButton = {
         TextButton(onClick = {
-          val target = file
           deleting = null
-          scope.launch {
-            withContext(Dispatchers.IO) { target.deleteRecursively() }
-            tick++
-          }
-        }, modifier = Modifier.testTag("confirm-delete")) { Text(t(R.string.delete), color = MaterialTheme.colorScheme.error) }
+          change { Core.delete(folder.id, item.path) }
+        }, modifier = Modifier.testTag("delete-confirm")) { Text(t(R.string.delete), color = MaterialTheme.colorScheme.error) }
       },
       dismissButton = { TextButton(onClick = { deleting = null }) { Text(t(R.string.cancel)) } },
     )
   }
+  problem?.let {
+    AlertDialog(
+      onDismissRequest = { problem = null },
+      title = { Text(t(R.string.cannot_finish)) },
+      text = { Text(it) },
+      confirmButton = { TextButton(onClick = { problem = null }) { Text(t(R.string.ok)) } },
+    )
+  }
 }
 
+/** The folder's own menu (top bar): keep all of it on the phone, or stop. */
 @Composable
-private fun NameDialog(title: String, initial: String, dismiss: () -> Unit, done: (String) -> String?) {
-  var name by remember { mutableStateOf(initial) }
-  var error by remember { mutableStateOf<String?>(null) }
-  AlertDialog(
-    onDismissRequest = dismiss,
-    title = { Text(title) },
-    text = {
-      Column {
-        OutlinedTextField(value = name, onValueChange = { name = it; error = null }, singleLine = true,
-          modifier = Modifier.testTag("name"))
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = {
-        error = if (!LocalFiles.validName(name)) t(R.string.name_invalid) else done(name)
-        if (error == null) dismiss()
-      }, modifier = Modifier.testTag("name-ok")) { Text(t(R.string.confirm)) }
-    },
-    dismissButton = { TextButton(onClick = dismiss) { Text(t(R.string.cancel)) } },
-  )
+fun FolderMenu(activity: MainActivity, folder: HomeFolder, dir: String) {
+  if (folder.phone) return
+  var open by remember { mutableStateOf(false) }
+  var kept by remember(folder.id, dir) { mutableStateOf("none") }
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(folder.id, dir, open) {
+    kept = withContext(Dispatchers.IO) { Core.list(folder.id, dir).kept }
+  }
+  Box {
+    IconButton(onClick = { open = true }, modifier = Modifier.testTag("folder-menu")) {
+      Icon(painterResource(R.drawable.ic_more), null)
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+      val on = kept != "all"
+      DropdownMenuItem(
+        text = { Text(if (on) t(R.string.keep_folder_here) else t(R.string.unkeep_here)) },
+        onClick = {
+          open = false
+          scope.launch {
+            withContext(Core.serial) { Core.keep(folder.id, dir, true, on) }?.let {
+              Toast.makeText(activity, it, Toast.LENGTH_LONG).show()
+            }
+            activity.settingsChanged()
+          }
+        },
+      )
+    }
+  }
 }
 
-/** The document provider's address of a kept file (to open or share it). */
-fun MainActivity.documentUri(file: File) =
-  DocumentsContract.buildDocumentUri(
-    FilesProvider.AUTHORITY,
-    file.canonicalPath.removePrefix(Core.filesRoot(this).canonicalPath + File.separator),
-  )
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ItemRow(
+  item: FolderItem, phone: Boolean, opening: Boolean,
+  tap: () -> Unit, share: () -> Unit, keep: (Boolean) -> Unit, delete: () -> Unit,
+) {
+  var menu by remember { mutableStateOf(false) }
+  val context = LocalContext.current
+  Box {
+    Row(
+      Modifier.fillMaxWidth().combinedClickable(onClick = tap, onLongClick = { menu = true })
+        .padding(horizontal = 16.dp, vertical = 8.dp).testTag("file-${item.name}"),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Thumbnail(item)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (item.loading || opening) {
+          if (item.total > 0 && item.done > 0) {
+            LinearProgressIndicator(progress = { item.done.toFloat() / item.total }, modifier = Modifier.fillMaxWidth())
+          } else {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+          }
+        } else {
+          val size = Formatter.formatShortFileSize(context, item.size)
+          Text(
+            when {
+              item.dir -> t(R.string.dir_summary, item.files, size)
+              item.uploading -> t(R.string.uploading)
+              item.mtime > 0 -> size + "・" + modified(item.mtime)
+              else -> size
+            },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+      if (!phone && item.kept == "all") {
+        Icon(painterResource(R.drawable.ic_phone), t(R.string.keep_here), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+      if (!item.dir && item.local.isNotEmpty()) {
+        DropdownMenuItem(text = { Text(t(R.string.share)) }, onClick = { menu = false; share() })
+      }
+      if (!phone) {
+        if (item.kept == "all") {
+          DropdownMenuItem(text = { Text(t(R.string.unkeep_here)) }, onClick = { menu = false; keep(false) }, modifier = Modifier.testTag("unkeep"))
+        } else {
+          DropdownMenuItem(text = { Text(t(R.string.keep_here)) }, onClick = { menu = false; keep(true) }, modifier = Modifier.testTag("keep"))
+        }
+      }
+      if (phone || item.kept == "all") {
+        DropdownMenuItem(text = { Text(t(R.string.delete), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; delete() })
+      }
+    }
+  }
+}
 
+private val thumbs = LruCache<String, Bitmap>(200)
+
+/** A picture of the file: the phone's own of a file here, a computer's of a picture there, else an icon of its kind. */
+@Composable
+private fun Thumbnail(item: FolderItem) {
+  val key = if (item.local.isNotEmpty()) item.local + "|" + item.mtime else item.thumb
+  val bitmap by produceState(thumbs.get(key), key) {
+    if (value == null && !item.dir && key.isNotEmpty()) {
+      value = withContext(Dispatchers.IO) { makeThumb(item) }?.also { thumbs.put(key, it) }
+    }
+  }
+  Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+    val image = bitmap
+    if (image != null) {
+      Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    } else {
+      val mime = FilesProvider.mimeOf(item.name)
+      Icon(
+        painterResource(
+          when {
+            item.dir -> R.drawable.ic_folder
+            mime.startsWith("image/") -> R.drawable.ic_image
+            mime.startsWith("video/") -> R.drawable.ic_movie
+            else -> R.drawable.ic_file
+          },
+        ),
+        null, Modifier.size(28.dp),
+        tint = if (item.dir) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+private fun makeThumb(item: FolderItem): Bitmap? = runCatching {
+  if (item.local.isEmpty()) return@runCatching if (item.thumb.isEmpty()) null else BitmapFactory.decodeFile(item.thumb)
+  val file = File(item.local)
+  val mime = FilesProvider.mimeOf(item.name)
+  val size = Size(132, 132)
+  when {
+    mime.startsWith("image/") -> ThumbnailUtils.createImageThumbnail(file, size, null)
+    mime.startsWith("video/") -> ThumbnailUtils.createVideoThumbnail(file, size, null)
+    else -> null
+  }
+}.getOrNull()
+
+/** "+": photos or videos, or files, into a folder (folderId null: the phone's own). */
+@Composable
+fun AddButton(activity: MainActivity, folderId: String?, dir: String, modifier: Modifier, added: () -> Unit) {
+  var choosing by remember { mutableStateOf(false) }
+  val scope = rememberCoroutineScope()
+  val add: (List<android.net.Uri>) -> Unit = { uris ->
+    if (uris.isNotEmpty()) scope.launch {
+      val message = withContext(Core.serial) { Adding.add(activity, uris, folderId, dir) }
+      Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
+      activity.settingsChanged()
+      added()
+    }
+  }
+  val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), add)
+  val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), add)
+  Box(modifier.padding(20.dp)) {
+    FloatingActionButton(onClick = { choosing = true }, modifier = Modifier.testTag("add")) {
+      Icon(painterResource(R.drawable.ic_add), t(R.string.add))
+    }
+    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+      DropdownMenuItem(text = { Text(t(R.string.add_photos)) }, modifier = Modifier.testTag("add-photos"), onClick = {
+        choosing = false
+        photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+      })
+      DropdownMenuItem(text = { Text(t(R.string.add_files_choice)) }, modifier = Modifier.testTag("add-files"), onClick = {
+        choosing = false
+        files.launch(arrayOf("*/*"))
+      })
+    }
+  }
+}
+
+/** A file of the app's to another app: read-only, this one only. */
+private fun MainActivity.contentUri(file: File) = FileProvider.getUriForFile(this, "app.foldersync.open", file)
+
+/** Opens a file in the app that shows its kind (a photo in the gallery, a PDF in its reader). */
 fun MainActivity.openFile(file: File) {
-  val intent = Intent(Intent.ACTION_VIEW).setDataAndType(documentUri(file), FilesProvider.mimeOf(file.name))
-    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+  val intent = Intent(Intent.ACTION_VIEW).setDataAndType(contentUri(file), FilesProvider.mimeOf(file.name))
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
   runCatching { startActivity(intent) }.onFailure {
-    android.widget.Toast.makeText(this, t(R.string.no_app_to_open), android.widget.Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, t(R.string.no_app_to_open), Toast.LENGTH_SHORT).show()
   }
 }
 
 fun MainActivity.shareFile(file: File) {
   val intent = Intent(Intent.ACTION_SEND).setType(FilesProvider.mimeOf(file.name))
-    .putExtra(Intent.EXTRA_STREAM, documentUri(file)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    .putExtra(Intent.EXTRA_STREAM, contentUri(file)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
   runCatching { startActivity(Intent.createChooser(intent, file.name)) }
 }
 

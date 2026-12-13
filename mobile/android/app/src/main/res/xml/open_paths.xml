@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own files other apps are let open, one at a time (MainActivity.openFile). -->
+<paths>
+  <files-path name="files" path="." />
+</paths>

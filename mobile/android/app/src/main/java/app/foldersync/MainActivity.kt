@@ -1,6 +1,5 @@
 package app.foldersync
 
-import android.Manifest
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network as AndroidNetwork
@@ -33,12 +32,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,6 +55,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,12 +94,14 @@ class MainActivity : ComponentActivity() {
     Core.open(this)
     if (savedInstanceState == null) opened.value = intent?.data?.toString()
     setContent {
-      MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF167E72), secondary = Color(0xFF167E72))) {
+      MaterialTheme(colorScheme = lightColorScheme(
+        primary = Color(0xFF167E72), secondary = Color(0xFF167E72),
+        primaryContainer = Color(0xFFD3EEEA), onPrimaryContainer = Color(0xFF0B3D37),
+        background = Color.White, surface = Color.White,
+      )) {
         Surface(Modifier.fillMaxSize()) {
           // Tablets, foldables opened and landscape: a readable column in the middle.
-          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = 680.dp)) { Screen(this@MainActivity) }
-          }
+          Screen(this@MainActivity)
         }
       }
     }
@@ -139,6 +152,9 @@ class MainActivity : ComponentActivity() {
 
   fun open(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
+  /** Asks for the photos (and where they were taken), then applies the settings. */
+  var askPhotos: () -> Unit = {}
+
   fun openAppSettings() =
     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 }
@@ -146,25 +162,36 @@ class MainActivity : ComponentActivity() {
 /** The app on the website (the copy from there updates from there). */
 private const val WEBSITE_APK = "https://streaming-cdn.ewin888.com/downloads/FolderSync.apk"
 
+/** The pages over the first screen, the last in front. */
+sealed interface Page {
+  data class Folder(val folder: HomeFolder, val dir: String) : Page
+  data object Settings : Page
+  data object Advanced : Page
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Screen(activity: MainActivity) {
   var loaded by remember { mutableStateOf<PhoneState?>(null) }
+  var home by remember { mutableStateOf(HomeView()) }
   // Changes outside the sync's state (permissions, settings) redraw too.
   var tick by remember { mutableIntStateOf(0) }
   val scope = rememberCoroutineScope()
-  val look: () -> PhoneState = { Core.state().copy(held = Network.held(activity), pickedWaiting = Picked.waiting(activity)) }
+  val look: () -> PhoneState = { Core.state().copy(held = Network.held(activity)) }
   val reload: () -> Unit = { scope.launch { loaded = withContext(Dispatchers.IO) { look() } } }
-  // The pages opened from the main one, the last in front.
   var pages by remember { mutableStateOf(listOf<Page>()) }
   val go: (Page) -> Unit = { pages = pages + it }
   val back: () -> Unit = { pages = pages.dropLast(1) }
   BackHandler(enabled = pages.isNotEmpty(), onBack = back)
+  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    activity.settingsChanged()
+  }
+  activity.askPhotos = { ask.launch(Photos.permissions()) }
   LaunchedEffect(Unit) {
     while (true) {
-      loaded = withContext(Dispatchers.IO) {
-        Picked.cleanup(activity)
-        look()
-      }
+      val state = withContext(Dispatchers.IO) { look() }
+      loaded = state
+      if (state.room.isNotEmpty()) home = withContext(Dispatchers.IO) { Core.home() }
       activity.refresh()
       tick++
       delay(1_000)
@@ -175,38 +202,252 @@ private fun Screen(activity: MainActivity) {
   if (BuildConfig.WEBSITE_BUILD) LaunchedEffect(Unit) {
     newer = withContext(Dispatchers.IO) { Core.newerVersion(activity) }
   }
-  val state = loaded
+  val state = loaded ?: return
+  OpenedLink(activity, state, reload)
+  if (state.room.isEmpty()) {
+    if (pages.isNotEmpty()) pages = emptyList()
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) { JoinRoom(activity, reload) }
+    return
+  }
+  val page = pages.lastOrNull()
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = {
+          when (page) {
+            null -> Heading(activity, state, home)
+            is Page.Folder -> Text(if (page.dir.isEmpty()) page.folder.name else page.dir.substringAfterLast('/'), maxLines = 1)
+            Page.Settings -> Text(t(R.string.settings))
+            Page.Advanced -> Text(t(R.string.advanced))
+          }
+        },
+        navigationIcon = {
+          if (page != null) IconButton(onClick = back, modifier = Modifier.testTag("back")) {
+            Icon(painterResource(R.drawable.ic_back), t(R.string.back))
+          }
+        },
+        actions = {
+          when (page) {
+            null -> IconButton(onClick = { go(Page.Settings) }, modifier = Modifier.testTag("settings")) {
+              Icon(painterResource(R.drawable.ic_settings), t(R.string.settings))
+            }
+            is Page.Folder -> FolderMenu(activity, page.folder, page.dir)
+            else -> {}
+          }
+        },
+      )
+    },
+  ) { padding ->
+    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+      Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+        when (page) {
+          null -> HomeList(activity, state, home, newer, go)
+          is Page.Folder -> FolderScreen(activity, page.folder, page.dir, go)
+          Page.Settings -> SettingsPage(activity, state, tick, go) { pages = emptyList() }
+          Page.Advanced -> AdvancedPage(state)
+        }
+      }
+    }
+  }
+  if (!Prefs.askedPhotos(activity)) AskPhotos(activity)
+}
+
+/** The computer's name, and whether it is on. */
+@Composable
+private fun Heading(activity: MainActivity, state: PhoneState, home: HomeView) {
+  val online = home.computers.isNotEmpty()
+  val status = when {
+    online -> t(R.string.status_online)
+    !Network.connected(activity) -> t(R.string.status_offline)
+    state.held -> t(R.string.status_wifi)
+    else -> t(R.string.status_computer_off)
+  }
+  Column {
+    Text(if (online) home.computers.joinToString(t(R.string.list_separator)) else t(R.string.my_computer), maxLines = 1)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.testTag("devices")) {
+      Box(Modifier.size(7.dp).clip(CircleShape).background(if (online) Color(0xFF2E9E4F) else Color.Gray))
+      Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+/** The first screen: the computer's folders, what the phone sent, its photos. */
+@Composable
+private fun HomeList(activity: MainActivity, state: PhoneState, home: HomeView, newer: String, go: (Page) -> Unit) {
+  Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize()) {
+      if (newer.isNotEmpty()) item {
+        Card(Modifier.fillMaxWidth().padding(16.dp).testTag("newer")) {
+          Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(t(R.string.update_available, newer), fontWeight = FontWeight.SemiBold)
+            Text(t(R.string.update_body))
+            Button(onClick = { activity.open(WEBSITE_APK) }) { Text(t(R.string.update_download)) }
+          }
+        }
+      }
+      if (home.folders.isEmpty()) item {
+        Text(t(R.string.home_empty), Modifier.padding(16.dp).testTag("home-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      items(home.folders, key = { it.id }) { folder ->
+        HomeRow(
+          if (folder.phone) R.drawable.ic_phone else R.drawable.ic_folder,
+          folder.name,
+          if (folder.pending > 0) t(R.string.folder_waiting, folder.pending) else "",
+          folder.online || folder.phone,
+          Modifier.testTag("folder-${folder.name}"),
+        ) { go(Page.Folder(folder, "")) }
+      }
+      if (Prefs.backup(activity)) item {
+        val readable = Photos.access(activity) == Photos.Access.Full
+        HomeRow(
+          R.drawable.ic_image, t(R.string.photos_row),
+          when {
+            !readable -> t(R.string.photos_allow)
+            state.pending > 0 -> t(R.string.photos_waiting, state.pending)
+            state.files > 0 -> t(R.string.photos_all_sent)
+            else -> ""
+          },
+          true, Modifier.testTag("photos-status"),
+        ) { go(Page.Settings) }
+      }
+      item { Box(Modifier.padding(48.dp)) }
+    }
+    AddButton(activity, null, "", Modifier.align(Alignment.BottomEnd)) {}
+  }
+}
+
+@Composable
+private fun HomeRow(icon: Int, title: String, detail: String, bright: Boolean, modifier: Modifier, tap: () -> Unit) {
+  Row(
+    modifier.fillMaxWidth().clickable(onClick = tap).padding(horizontal = 16.dp, vertical = 14.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+  ) {
+    Icon(
+      painterResource(icon), null, Modifier.size(30.dp),
+      tint = if (bright) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.titleMedium)
+      if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+/** Asked once: whether new photos go to the computer by themselves. */
+@Composable
+private fun AskPhotos(activity: MainActivity) {
+  var shown by remember { mutableStateOf(true) }
+  if (!shown) return
+  val answer: (Boolean) -> Unit = { yes ->
+    Prefs.setAskedPhotos(activity)
+    shown = false
+    if (yes) {
+      Prefs.setBackup(activity, true)
+      if (Photos.access(activity) != Photos.Access.Full) activity.askPhotos()
+      activity.settingsChanged()
+    }
+  }
+  AlertDialog(
+    onDismissRequest = {},
+    title = { Text(t(R.string.ask_photos_title)) },
+    text = { Text(t(R.string.ask_photos_body)) },
+    confirmButton = { Button(onClick = { answer(true) }, modifier = Modifier.testTag("photos-yes")) { Text(t(R.string.ask_yes)) } },
+    dismissButton = { TextButton(onClick = { answer(false) }, modifier = Modifier.testTag("photos-no")) { Text(t(R.string.ask_no)) } },
+  )
+}
+
+/** Everything else, out of the way. */
+@Composable
+private fun SettingsPage(activity: MainActivity, state: PhoneState, tick: Int, go: (Page) -> Unit, left: () -> Unit) {
+  val context = activity
+  var backup by remember { mutableStateOf(Prefs.backup(context)) }
+  var others by remember { mutableStateOf(Prefs.others(context)) }
+  var mobileData by remember { mutableStateOf(Prefs.mobileData(context)) }
+  var name by remember(state.device) { mutableStateOf(state.device) }
+  var error by remember { mutableStateOf<String?>(null) }
+  var leaving by remember { mutableStateOf(false) }
+  val access = remember(tick) { Photos.access(context) }
+  val location = remember(tick) { Photos.locationGranted(context) }
+  val scope = rememberCoroutineScope()
   Column(
-    Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Text("FolderSync", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-    if (newer.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("newer")) {
-      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(t(R.string.update_available, newer), fontWeight = FontWeight.SemiBold)
-        Text(t(R.string.update_body))
-        Button(onClick = { activity.open(WEBSITE_APK) }) { Text(t(R.string.update_download)) }
+    Setting(t(R.string.auto_photos), backup, "backup") {
+      backup = it
+      Prefs.setBackup(context, it)
+      if (it && Photos.access(context) != Photos.Access.Full) activity.askPhotos()
+      activity.settingsChanged()
+    }
+    if (backup) {
+      when (access) {
+        Photos.Access.None -> Notice(t(R.string.photos_needed), t(R.string.allow)) { activity.askPhotos() }
+        Photos.Access.Partial -> Notice(t(R.string.photos_partial), t(R.string.open_settings)) { activity.openAppSettings() }
+        Photos.Access.Full -> if (!location) Notice(t(R.string.location_needed), t(R.string.allow)) { activity.askPhotos() }
+      }
+      Setting(t(R.string.backup_others), others, "others") {
+        others = it
+        Prefs.setOthers(context, it)
+        activity.settingsChanged()
       }
     }
-    if (state != null) OpenedLink(activity, state, reload)
-    val page = pages.lastOrNull()
-    if (state != null && state.room.isEmpty() && page != null) pages = emptyList()
-    if (state != null && page != null && state.room.isNotEmpty()) {
-      when (page) {
-        is Page.Choose -> ChoosePage(state, go, back)
-        is Page.Browse -> BrowsePage(activity, page, go, back)
-        is Page.Local -> LocalPage(activity, page, go, back)
-      }
-    } else if (state == null) {
-      // The first look at the sync's state (a moment).
-    } else if (state.room.isEmpty()) {
-      JoinRoom(activity, reload)
-    } else {
-      RoomCard(activity, state, reload)
-      BackupCard(activity, state, tick)
-      FilesCard(activity, state, go)
-      PhoneCard(activity, state, reload)
+    HorizontalDivider()
+    Setting(t(R.string.use_mobile_data), mobileData, "mobile-data") {
+      mobileData = it
+      Prefs.setMobileData(context, it)
+      activity.settingsChanged()
     }
+    if (mobileData) MobileDataLimit(activity, state)
+    HorizontalDivider()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedTextField(value = name, onValueChange = { name = it; error = null }, label = { Text(t(R.string.phone_name)) },
+        singleLine = true, modifier = Modifier.weight(1f))
+      if (name != state.device && name.isNotBlank()) Button(onClick = {
+        scope.launch {
+          error = withContext(Core.serial) { Core.setDeviceName(name) }
+          if (error == null) activity.settingsChanged()
+        }
+      }) { Text(t(R.string.save)) }
+    }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    HorizontalDivider()
+    Text(
+      t(R.string.advanced),
+      Modifier.fillMaxWidth().clickable { go(Page.Advanced) }.padding(vertical = 8.dp).testTag("advanced"),
+    )
+    HorizontalDivider()
+    TextButton(onClick = { leaving = true }, modifier = Modifier.testTag("disconnect")) {
+      Text(t(R.string.disconnect), color = MaterialTheme.colorScheme.error)
+    }
+  }
+  if (leaving) AlertDialog(
+    onDismissRequest = { leaving = false },
+    title = { Text(t(R.string.disconnect_confirm)) },
+    confirmButton = {
+      TextButton(onClick = {
+        leaving = false
+        Core.later { Core.leave() }
+        activity.settingsChanged()
+        left()
+      }, modifier = Modifier.testTag("disconnect-confirm")) { Text(t(R.string.disconnect), color = MaterialTheme.colorScheme.error) }
+    },
+    dismissButton = { TextButton(onClick = { leaving = false }) { Text(t(R.string.cancel)) } },
+  )
+}
+
+/** What few people need. */
+@Composable
+private fun AdvancedPage(state: PhoneState) {
+  var reports by remember { mutableStateOf(state.errorReports) }
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Setting(t(R.string.error_reports), reports, "reports") {
+      reports = it
+      Core.later { Core.setErrorReports(it) }
+    }
+    Text(t(R.string.battery_note), style = MaterialTheme.typography.bodySmall)
+    if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    Text(t(R.string.version, state.version), style = MaterialTheme.typography.bodySmall)
   }
 }
 
@@ -257,11 +498,13 @@ private fun OpenedLink(activity: MainActivity, state: PhoneState, changed: () ->
   }
 }
 
+/** Not connected yet: scan the computer's QR code (or type its code). */
 @Composable
 private fun JoinRoom(activity: MainActivity, changed: () -> Unit) {
   var code by remember { mutableStateOf("") }
   var error by remember { mutableStateOf<String?>(null) }
   var scanning by remember { mutableStateOf(false) }
+  var typing by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   val joinWith: (String) -> Unit = { entered ->
     scope.launch {
@@ -272,162 +515,32 @@ private fun JoinRoom(activity: MainActivity, changed: () -> Unit) {
       }
     }
   }
-  Text(t(R.string.app_tagline))
-  Text(t(R.string.join_where_qr))
-  if (scanning) {
-    RoomScanner(onCode = { scanning = false; joinWith(it) }, onCancel = { scanning = false })
-  } else {
-    Button(onClick = { error = null; scanning = true }, modifier = Modifier.testTag("scan")) { Text(t(R.string.scan_qr)) }
-  }
-  Text(t(R.string.or_enter_code))
-  OutlinedTextField(
-    value = code, onValueChange = { code = it; error = null }, label = { Text(t(R.string.room_code)) }, singleLine = true,
-    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-    modifier = Modifier.fillMaxWidth().testTag("room-code"),
-  )
-  error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  OutlinedButton(onClick = { joinWith(code) }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text(t(R.string.join)) }
-  Text(
-    t(R.string.join_note),
-    style = MaterialTheme.typography.bodySmall,
-  )
-}
-
-@Composable
-private fun RoomCard(activity: MainActivity, state: PhoneState, changed: () -> Unit) {
-  Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(t(R.string.room_title, state.room), fontWeight = FontWeight.SemiBold)
-      Text(
-        if (state.connected.isNotEmpty()) t(R.string.computers_online, state.connected.joinToString(t(R.string.list_separator)))
-        else if (state.held) Network.HELD_HERE
-        else if (state.running) t(R.string.no_computer_online)
-        else t(R.string.connects_when_needed),
-        modifier = Modifier.testTag("devices"),
+  Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(16.dp),
+  ) {
+    Spacer(Modifier.height(40.dp))
+    Icon(painterResource(R.drawable.ic_computer), null, Modifier.size(72.dp), tint = MaterialTheme.colorScheme.primary)
+    Text(t(R.string.connect_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    Text(t(R.string.connect_hint), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (scanning) {
+      RoomScanner(onCode = { scanning = false; joinWith(it) }, onCancel = { scanning = false })
+    } else {
+      Button(onClick = { error = null; scanning = true }, modifier = Modifier.fillMaxWidth().testTag("scan")) { Text(t(R.string.scan_qr)) }
+    }
+    if (typing) {
+      OutlinedTextField(
+        value = code, onValueChange = { code = it; error = null }, label = { Text(t(R.string.connect_code)) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().testTag("room-code"),
       )
-      if (state.relayQuota) Text(t(R.string.relay_quota), style = MaterialTheme.typography.bodySmall)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.web.isNotEmpty()) OutlinedButton(onClick = { activity.open(state.web) }) { Text(t(R.string.browse_room_files)) }
-        TextButton(onClick = {
-          Core.later { Core.leave() }
-          activity.settingsChanged()
-          changed()
-        }) { Text(t(R.string.leave_room)) }
-      }
+      OutlinedButton(onClick = { joinWith(code) }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text(t(R.string.connect)) }
+    } else {
+      TextButton(onClick = { typing = true }, modifier = Modifier.testTag("enter-code")) { Text(t(R.string.enter_code)) }
     }
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
   }
-}
-
-@Composable
-private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
-  val context = activity
-  var backup by remember { mutableStateOf(Prefs.backup(context)) }
-  var others by remember { mutableStateOf(Prefs.others(context)) }
-  var mobileData by remember { mutableStateOf(Prefs.mobileData(context)) }
-  var picking by remember { mutableStateOf(Prefs.picking(context)) }
-  var pickedNote by remember { mutableStateOf<String?>(null) }
-  val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-    if (uris.isNotEmpty()) Core.later {
-      val copied = Picked.add(context, uris)
-      pickedNote = if (copied == uris.size) t(R.string.picked_added, copied) else t(R.string.picked_partly, copied, uris.size)
-      activity.settingsChanged()
-    }
-  }
-  val waiting = state.pickedWaiting
-  val access = remember(tick) { Photos.access(context) }
-  val location = remember(tick) { Photos.locationGranted(context) }
-  val allowed = remember(tick) { Network.allowed(context) }
-  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-    activity.settingsChanged()
-  }
-  Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Setting(t(R.string.backup_photos), backup, "backup") {
-        backup = it
-        Prefs.setBackup(context, it)
-        if (it && !picking && Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
-        activity.settingsChanged()
-      }
-      if (backup) {
-        Choice(t(R.string.scope_all), !picking, "scope-all") {
-          picking = false
-          Prefs.setScope(context, "all")
-          if (Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
-          activity.settingsChanged()
-        }
-        Choice(t(R.string.scope_selected), picking, "scope-selected") {
-          picking = true
-          Prefs.setScope(context, "selected")
-          activity.settingsChanged()
-        }
-      }
-      if (backup && picking) {
-        Button(
-          onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-          modifier = Modifier.testTag("pick"),
-        ) { Text(t(R.string.pick_photos)) }
-        pickedNote?.let { Text(it) }
-        Text(
-          if (waiting > 0) (if (state.connected.isEmpty()) t(R.string.picked_waiting_offline, waiting) else t(R.string.picked_waiting, waiting) + "…")
-          else t(R.string.picked_where, t(R.string.folder_picked, state.device)),
-          modifier = Modifier.testTag("picked-waiting"),
-        )
-      }
-      if (backup && !picking) {
-        when (access) {
-          Photos.Access.None -> Notice(t(R.string.photos_needed), t(R.string.allow)) { ask.launch(Photos.permissions()) }
-          Photos.Access.Partial -> Notice(t(R.string.photos_partial), t(R.string.open_settings)) { activity.openAppSettings() }
-          Photos.Access.Full -> {
-            if (!location) Notice(t(R.string.location_needed), t(R.string.allow)) {
-              ask.launch(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION))
-            }
-            Progress(activity, state, allowed)
-          }
-        }
-        Setting(t(R.string.backup_others), others, "others") {
-          others = it
-          Prefs.setOthers(context, it)
-          activity.settingsChanged()
-        }
-      }
-      Setting(t(R.string.mobile_data), mobileData, "mobile-data") {
-        mobileData = it
-        Prefs.setMobileData(context, it)
-        activity.settingsChanged()
-      }
-      if (mobileData) MobileDataLimit(activity, state)
-      if (backup || state.kept.isNotEmpty()) {
-        Text(
-          t(R.string.battery_note),
-          style = MaterialTheme.typography.bodySmall,
-        )
-        TextButton(onClick = { activity.openAppSettings() }) { Text(t(R.string.open_app_settings)) }
-      }
-    }
-  }
-}
-
-@Composable
-private fun Progress(activity: MainActivity, state: PhoneState, allowed: Boolean) {
-  if (state.files > 0) {
-    Text(t(R.string.backed_up, state.backed, state.files), modifier = Modifier.testTag("progress"))
-    LinearProgressIndicator(progress = { state.backed.toFloat() / state.files }, modifier = Modifier.fillMaxWidth())
-  }
-  if (state.pending > 0) {
-    Text(t(R.string.pending_size, state.pending, Formatter.formatShortFileSize(activity, state.pendingBytes)))
-  }
-  val status = when {
-    !allowed && !Network.connected(activity) -> t(R.string.status_offline)
-    !allowed && state.mobileDataOver -> t(R.string.status_data_used)
-    !allowed -> t(R.string.status_wifi)
-    !state.running -> ""
-    state.connected.isEmpty() -> t(R.string.status_no_computer)
-    state.pending > 0 -> t(R.string.status_backing_up)
-    state.runningFor > 20 -> t(R.string.status_done)
-    else -> t(R.string.status_comparing)
-  }
-  if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("status"))
-  if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error)
 }
 
 /** A day's mobile data for backing up: the choices (bytes, as shown), 0 for no limit. */
@@ -441,10 +554,13 @@ private fun MobileDataLimit(activity: MainActivity, state: PhoneState) {
   val label = mobileDataLimits().firstOrNull { it.first == state.mobileDataLimit }?.second
     ?: Formatter.formatShortFileSize(activity, state.mobileDataLimit)
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(
-      t(R.string.data_used_today, Formatter.formatShortFileSize(activity, state.mobileDataUsed)),
-      Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-    )
+    Column(Modifier.weight(1f)) {
+      Text(t(R.string.daily_limit))
+      Text(
+        t(R.string.data_used_today, Formatter.formatShortFileSize(activity, state.mobileDataUsed)),
+        style = MaterialTheme.typography.bodySmall,
+      )
+    }
     Box {
       TextButton(onClick = { open = true }, modifier = Modifier.testTag("mobile-data-limit")) { Text(label) }
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -460,51 +576,11 @@ private fun MobileDataLimit(activity: MainActivity, state: PhoneState) {
 }
 
 @Composable
-private fun PhoneCard(activity: MainActivity, state: PhoneState, changed: () -> Unit) {
-  var name by remember(state.device) { mutableStateOf(state.device) }
-  var error by remember { mutableStateOf<String?>(null) }
-  var reports by remember { mutableStateOf(state.errorReports) }
-  val scope = rememberCoroutineScope()
-  Card(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(t(R.string.phone_section), fontWeight = FontWeight.SemiBold)
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value = name, onValueChange = { name = it; error = null }, label = { Text(t(R.string.phone_name)) },
-          singleLine = true, modifier = Modifier.weight(1f))
-        if (name != state.device) Button(onClick = {
-          scope.launch {
-            error = withContext(Core.serial) { Core.setDeviceName(name) }
-            if (error == null) {
-              activity.settingsChanged()
-              changed()
-            }
-          }
-        }) { Text(t(R.string.save)) }
-      }
-      error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-      Setting(t(R.string.error_reports), reports, "reports") {
-        reports = it
-        Core.later { Core.setErrorReports(it) }
-      }
-      Text(t(R.string.version, state.version), style = MaterialTheme.typography.bodySmall)
-    }
-  }
-}
-
-@Composable
 private fun Setting(label: String, checked: Boolean, tag: String, change: (Boolean) -> Unit) {
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text(label, Modifier.weight(1f))
     Spacer(Modifier.height(0.dp).padding(start = 8.dp))
     Switch(checked = checked, onCheckedChange = change, modifier = Modifier.testTag(tag))
-  }
-}
-
-@Composable
-private fun Choice(label: String, selected: Boolean, tag: String, choose: () -> Unit) {
-  Row(Modifier.fillMaxWidth().selectable(selected = selected, onClick = choose).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-    RadioButton(selected = selected, onClick = choose)
-    Text(label)
   }
 }
 
