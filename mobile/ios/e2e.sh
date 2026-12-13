@@ -26,8 +26,21 @@ largest = [p for p in phones if p.endswith("-Pro-Max")]
 print(runtime["identifier"], (largest or phones)[-1])')
 echo "simulator: $type on $runtime"
 udid="$(xcrun simctl create foldersync-e2e "$type" "$runtime")"
-cleanup() { xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete "$udid" >/dev/null 2>&1 || true; rm -rf "$work"; }
+# An iPad too (the largest: the App Store's 13-inch pictures), started now, used at the end.
+pad_type="$(xcrun simctl list runtimes -j | python3 -c '
+import json, sys
+runtime = [r for r in json.load(sys.stdin)["runtimes"] if r.get("platform") == "iOS" and r.get("isAvailable")][-1]
+pads = [t["identifier"] for t in runtime["supportedDeviceTypes"] if t["productFamily"] == "iPad"]
+large = [p for p in pads if "13-inch" in p or "12-9-inch" in p]
+print((large or pads or [""])[-1])')"
+pad=""
+[ -n "$pad_type" ] && pad="$(xcrun simctl create foldersync-e2e-ipad "$pad_type" "$runtime")"
+cleanup() {
+  for device in "$udid" $pad; do xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true; done
+  rm -rf "$work"
+}
 trap cleanup EXIT
+[ -n "$pad" ] && xcrun simctl boot "$pad" || true
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3   --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
@@ -61,6 +74,26 @@ TEST_RUNNER_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" TEST_RUNNER_FOLDERSYN
   MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test > "$out/ui-test.log" 2>&1 || status=$?
 [ $status -eq 0 ] || { echo "--- UI test"; tail -n 40 "$out/ui-test.log"; }
 kill "$screens" 2>/dev/null || true
+# While the computer is still in the room: the App Store's pictures (build/e2e/store): the app in the room, in several
+# languages, on the iPhone and on an iPad that joins the same room.
+store_shots() {
+  local device="$1" name="$2"
+  xcrun simctl status_bar "$device" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100 >/dev/null 2>&1 || true
+  for language in zh-Hant en ja ko zh-Hans es fr de pt-BR it ru; do
+    xcrun simctl terminate "$device" app.foldersync >/dev/null 2>&1 || true
+    SIMCTL_CHILD_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" SIMCTL_CHILD_FOLDERSYNC_TEST_ROOM="$(cat "$work/room")" \
+      xcrun simctl launch "$device" app.foldersync -AppleLanguages "($language)" >/dev/null 2>&1 || continue
+    sleep 8
+    xcrun simctl io "$device" screenshot "$out/store/$name-$language.png" >/dev/null 2>&1 || true
+  done
+}
+mkdir -p "$out/store"
+store_shots "$udid" iphone || true
+if [ -n "$pad" ]; then
+  xcrun simctl bootstatus "$pad" -b >/dev/null 2>&1 || true
+  xcrun simctl addmedia "$pad" "$here"/e2e/photos/* >/dev/null 2>&1 || true
+  xcrun simctl install "$pad" "$app" && xcrun simctl privacy "$pad" grant all app.foldersync >/dev/null 2>&1 && store_shots "$pad" ipad || true
+fi
 wait "$computer" || status=$?
 data="$(xcrun simctl get_app_container "$udid" app.foldersync data)"
 support="$data/Library/Application Support/FolderSync"
@@ -78,6 +111,7 @@ if [ $status -eq 0 ]; then
   if [ -e "$kept/docs" ]; then echo "a folder not chosen came to the phone"; status=1; fi
 fi
 xcrun simctl io "$udid" screenshot "$out/phone.png" >/dev/null 2>&1 || true
+
 cp "$support/core/log.txt" "$out/app-log.txt" 2>/dev/null || true
 cp "$support/photos-ledger.json" "$out/" 2>/dev/null || true
 find "$work/computer/received" -type f > "$out/received.txt" 2>/dev/null || true
