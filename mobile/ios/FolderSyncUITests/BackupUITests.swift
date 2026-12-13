@@ -5,9 +5,31 @@ import XCTest
 /// prompt), the photos are backed up, and a file of the computer's folder
 /// chosen comes to the iPhone.
 final class BackupUITests: XCTestCase {
+    /// For the App Store's iPad pictures (e2e.sh): the app joins the room and
+    /// iOS's photo prompt is answered, nothing else, so the pictures taken
+    /// after show the app itself.
+    func testAllowsPhotos() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["FOLDERSYNC_ALLOW_ONLY"] != nil, let origin = environment["FOLDERSYNC_TEST_ORIGIN"], let room = environment["FOLDERSYNC_TEST_ROOM"] else {
+            throw XCTSkip("run by e2e.sh for the iPad pictures")
+        }
+        let app = XCUIApplication()
+        app.launchEnvironment["FOLDERSYNC_TEST_ORIGIN"] = origin
+        app.launchEnvironment["FOLDERSYNC_TEST_ROOM"] = room
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow Full Access", "Allow Access to All Photos", "Allow"] {
+            let button = springboard.buttons[label]
+            if button.waitForExistence(timeout: label == "Allow Full Access" ? 30 : 3) {
+                button.tap()
+            }
+        }
+        Thread.sleep(forTimeInterval: 5)
+    }
+
     func testBacksUpPhotos() throws {
         let environment = ProcessInfo.processInfo.environment
-        guard let origin = environment["FOLDERSYNC_TEST_ORIGIN"], let room = environment["FOLDERSYNC_TEST_ROOM"] else {
+        guard environment["FOLDERSYNC_ALLOW_ONLY"] == nil, let origin = environment["FOLDERSYNC_TEST_ORIGIN"], let room = environment["FOLDERSYNC_TEST_ROOM"] else {
             throw XCTSkip("run by e2e.sh, with a stand-in computer")
         }
         let app = XCUIApplication()

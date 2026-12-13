@@ -96,6 +96,11 @@ if [ -n "$pad" ]; then
   xcrun simctl privacy "$pad" grant photos app.foldersync >/dev/null 2>&1 || true
   xcrun simctl install "$pad" "$app" && xcrun simctl privacy "$pad" grant all app.foldersync >/dev/null 2>&1 || true
   xcrun simctl privacy "$pad" grant photos app.foldersync >/dev/null 2>&1 || true
+  # iOS still asks for full access on first use: a UI test answers it, as on the iPhone.
+  TEST_RUNNER_FOLDERSYNC_ALLOW_ONLY=1 TEST_RUNNER_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" TEST_RUNNER_FOLDERSYNC_TEST_ROOM="$(cat "$work/room")" \
+    xcodebuild -quiet -project "$here/FolderSync.xcodeproj" -scheme FolderSync -destination "id=$pad" \
+    -derivedDataPath "$here/build/derived" -only-testing:FolderSyncUITests/BackupUITests/testAllowsPhotos \
+    MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test > "$out/ipad-allow.log" 2>&1 || echo "the iPad's photo prompt was not answered (build/e2e/ipad-allow.log)"
   store_shots "$pad" ipad || true
 fi
 wait "$computer" || status=$?
