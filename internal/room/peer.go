@@ -55,6 +55,9 @@ type Peer struct {
 	closed    bool
 	ready     bool
 	readyOnce sync.Once
+	// The tunnel (tunnel.go): open, and the keys for it.
+	tunnel     *tunnel
+	tunnelKeys tunnelKeys
 }
 
 // HasCap: the other side announced cap in its hello.
@@ -88,6 +91,9 @@ func (p *Peer) SendControl(packet any) error {
 	if len(data) > pcp.MaxControl {
 		return errors.New("room: control packet too large")
 	}
+	if t := p.currentTunnel(); t != nil {
+		return t.send(tunnelControl, data)
+	}
 	p.mu.Lock()
 	control := p.control
 	p.mu.Unlock()
@@ -100,10 +106,16 @@ func (p *Peer) SendControl(packet any) error {
 // SendBulkText / SendBulk send on the bulk channel, waiting while more than
 // 4 MiB is queued (§8.2).
 func (p *Peer) SendBulkText(ctx context.Context, text string) error {
+	if t := p.currentTunnel(); t != nil {
+		return t.sendBulk(ctx, tunnelBulkText, []byte(text))
+	}
 	return p.sendBulk(ctx, func(channel *webrtc.DataChannel) error { return channel.SendText(text) })
 }
 
 func (p *Peer) SendBulk(ctx context.Context, data []byte) error {
+	if t := p.currentTunnel(); t != nil {
+		return t.sendBulk(ctx, tunnelBulkBinary, data)
+	}
 	return p.sendBulk(ctx, func(channel *webrtc.DataChannel) error { return channel.Send(data) })
 }
 
@@ -135,8 +147,11 @@ func (p *Peer) Close() {
 		return
 	}
 	p.closed = true
-	pc := p.pc
+	pc, t := p.pc, p.tunnel
 	p.mu.Unlock()
+	if t != nil {
+		t.close()
+	}
 	if pc != nil {
 		_ = pc.Close()
 	}
@@ -189,27 +204,9 @@ func (p *Peer) open(servers []webrtc.ICEServer) error {
 		_ = p.SendControl(Hello{T: "hello", Protocol: pcp.Protocol, V: pcp.Version, App: pcp.App, Caps: p.room.config.Caps})
 	})
 	control.OnMessage(func(message webrtc.DataChannelMessage) {
-		if !message.IsString || len(message.Data) > pcp.MaxControlReceive {
-			return
+		if message.IsString {
+			p.onControlMessage(message.Data)
 		}
-		var head struct {
-			T string `json:"t"`
-		}
-		if json.Unmarshal(message.Data, &head) != nil {
-			return
-		}
-		if head.T == "hello" {
-			var hello Hello
-			if json.Unmarshal(message.Data, &hello) != nil || hello.Protocol != pcp.Protocol || len(hello.Caps) > 32 {
-				return
-			}
-			p.mu.Lock()
-			p.Hello = &hello
-			p.mu.Unlock()
-			p.readyOnce.Do(func() { p.room.peerReady(p) })
-			return
-		}
-		p.room.handler.OnControl(p, head.T, message.Data)
 	})
 	bulk.OnMessage(func(message webrtc.DataChannelMessage) {
 		p.room.handler.OnBulk(p, message.IsString, message.Data)
@@ -233,6 +230,31 @@ func (p *Peer) open(servers []webrtc.ICEServer) error {
 		}
 	})
 	return nil
+}
+
+// onControlMessage: a control packet, from the control channel or the tunnel.
+func (p *Peer) onControlMessage(data []byte) {
+	if len(data) > pcp.MaxControlReceive {
+		return
+	}
+	var head struct {
+		T string `json:"t"`
+	}
+	if json.Unmarshal(data, &head) != nil {
+		return
+	}
+	if head.T == "hello" {
+		var hello Hello
+		if json.Unmarshal(data, &hello) != nil || hello.Protocol != pcp.Protocol || len(hello.Caps) > 32 {
+			return
+		}
+		p.mu.Lock()
+		p.Hello = &hello
+		p.mu.Unlock()
+		p.readyOnce.Do(func() { p.room.peerReady(p) })
+		return
+	}
+	p.room.handler.OnControl(p, head.T, data)
 }
 
 func (p *Peer) noteRoute() {
@@ -272,6 +294,10 @@ func (p *Peer) onSignal(data signalData) {
 		p.mu.Lock()
 		p.Desktop = true
 		p.mu.Unlock()
+	}
+	if data.Kind == "tunnel" {
+		p.onTunnelSignal(data.Key)
+		return
 	}
 	if data.Kind == "relay" {
 		// Either side may fall back first: whichever does, the side that
@@ -325,6 +351,10 @@ func (p *Peer) onSignal(data signalData) {
 // watchDirect falls back to the relay if the direct attempt is not up in time.
 func (p *Peer) watchDirect() {
 	time.Sleep(directGrace)
+	if p.room.config.ForceTunnel {
+		p.startTunnel("FOLDERSYNC_FORCE_TUNNEL")
+		return
+	}
 	p.mu.Lock()
 	pc, closed, relayed := p.pc, p.closed, p.relayed
 	p.mu.Unlock()
@@ -340,12 +370,17 @@ func (p *Peer) watchDirect() {
 // ICE restart) when told "relay", and this side answers its new offer.
 func (p *Peer) fallBack() {
 	p.mu.Lock()
-	desktop, closed := p.Desktop, p.closed
+	desktop, closed, relayed := p.Desktop, p.closed, p.relayed
 	p.mu.Unlock()
-	p.room.logger.Info("direct connection did not come up; trying the relay", "peer", p.ID, "desktop", desktop)
 	if closed {
 		return
 	}
+	// The relay did not come up either: the tunnel is what is left.
+	if relayed {
+		p.startTunnel("the relay did not connect")
+		return
+	}
+	p.room.logger.Info("direct connection did not come up; trying the relay", "peer", p.ID, "desktop", desktop)
 	if desktop {
 		p.room.signal(p.ID, signalData{Kind: "relay", Fresh: true, Client: ClientName})
 		p.rebuildWithRelay(p.initiator)
@@ -383,6 +418,8 @@ func (p *Peer) rebuildWithRelay(offer bool) {
 	servers, err := p.room.relayServers()
 	if err != nil {
 		p.room.logger.Warn("relay credentials unavailable", "err", err)
+		// The first connection may still come up late; if not, the tunnel.
+		go p.watchRelay()
 		return
 	}
 	if err := p.open(servers); err != nil {
@@ -391,4 +428,28 @@ func (p *Peer) rebuildWithRelay(offer bool) {
 	if offer {
 		_ = p.offer()
 	}
+	go p.watchRelay()
+}
+
+// watchRelay: a relayed connection not up in time (the relay's ports blocked
+// as well) falls back to the tunnel.
+func (p *Peer) watchRelay() {
+	time.Sleep(relayGrace)
+	p.mu.Lock()
+	closed, t := p.closed, p.tunnel
+	p.mu.Unlock()
+	if closed || t != nil || p.channelsOpen() {
+		return
+	}
+	p.startTunnel("the relay did not connect")
+}
+
+// channelsOpen: the connection's control channel is open, so it carries
+// everything; the tunnel is used only while it is not (a transfer never
+// switches between the two half way).
+func (p *Peer) channelsOpen() bool {
+	p.mu.Lock()
+	control := p.control
+	p.mu.Unlock()
+	return control != nil && control.ReadyState() == webrtc.DataChannelStateOpen
 }

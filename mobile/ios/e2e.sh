@@ -92,7 +92,11 @@ store_shots "$udid" iphone || true
 if [ -n "$pad" ]; then
   xcrun simctl bootstatus "$pad" -b >/dev/null 2>&1 || true
   xcrun simctl addmedia "$pad" "$here"/e2e/photos/* >/dev/null 2>&1 || true
-  xcrun simctl install "$pad" "$app" && xcrun simctl privacy "$pad" grant all app.foldersync >/dev/null 2>&1 && store_shots "$pad" ipad || true
+  # Photos granted before the first launch, as on the iPhone: no prompt over the pictures.
+  xcrun simctl privacy "$pad" grant photos app.foldersync >/dev/null 2>&1 || true
+  xcrun simctl install "$pad" "$app" && xcrun simctl privacy "$pad" grant all app.foldersync >/dev/null 2>&1 || true
+  xcrun simctl privacy "$pad" grant photos app.foldersync >/dev/null 2>&1 || true
+  store_shots "$pad" ipad || true
 fi
 wait "$computer" || status=$?
 data="$(xcrun simctl get_app_container "$udid" app.foldersync data)"

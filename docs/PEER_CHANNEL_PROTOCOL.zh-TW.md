@@ -121,6 +121,16 @@ wss://<服務網域>/api/drop/rooms/<房間代碼>/socket?name=<暱稱>&key=<頁
 - label 沿用第一版部署時的名稱，以維持相容；接收端應該以 id 識別通道。
 - id 2 以上保留給之後的應用設定檔（例如 Tunnel 的每條 TCP 連線）。
 
+### 5.3 通道隧道（僅 App）
+
+兩個 App 之間的最後一條路：直連和中繼都連不上時（只放行 443 HTTPS 的網路，或今天的中繼額度用完）。網頁不使用隧道。
+
+- 想用隧道的一方送出訊號 `{ "kind": "tunnel", "key": <X25519 公鑰，base64url> }`；收到而還沒送過的一方回送自己的。接著雙方開啟 `wss://<host>/api/drop/rooms/<room>/tunnel?pair=<pair>&side=<自己的 peer id>`，`pair` 為 base64url(SHA-256("foldersync tunnel\0" + 較小 id + "\0" + 較大 id)) 的前 32 個字元。
+- 雙方都到時，伺服器對兩邊送出文字 `paired`，之後原樣轉送二進位訊息。任一方離開，另一方也會被關閉；仍需要的一方會再開一次。
+- 雙方先各送 32 個隨機位元組（salt）。金鑰：HKDF-SHA256(X25519 共享秘密, salt = 較小 id 的 salt ‖ 較大 id 的 salt, info "foldersync tunnel 1", 64 位元組)；前 32 位元組封裝較小 id 送出的訊息，其餘封裝較大 id 送出的。之後每則訊息以 AES-256-GCM 封裝，nonce 為 4 個零位元組加上 64 位元 big-endian 已送訊息計數；伺服器只看得到大小。
+- 解開後第一個位元組是種類，其後為內容：0 控制封包（§6，含 hello）、1 bulk 文字、2 bulk 二進位、3 確認（8 位元組 big-endian：累計已取走的 bulk 位元組）。接收方每 1 MiB 確認一次；未確認超過 4 MiB 時，送出方暫停 bulk 訊息（同 §8.2）。
+- 經隧道的連線視為中繼。伺服器限制每個網路每天開啟的次數與每條隧道承載的量。
+
 ## 6. 控制封包
 
 ### 6.1 編碼

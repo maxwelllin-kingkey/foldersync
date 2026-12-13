@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"os"
 	"sync"
 	"time"
 
@@ -34,6 +35,9 @@ type Config struct {
 	// ForceRelay connects through the relay from the start (testing the
 	// relay path on machines that would otherwise connect directly).
 	ForceRelay bool
+	// ForceTunnel connects only through the tunnel (tunnel.go), for testing
+	// it; FOLDERSYNC_FORCE_TUNNEL sets it too.
+	ForceTunnel bool
 	// LoopbackOnly gathers only 127.0.0.1 (tests on one machine): nothing
 	// listens on a network address, so Windows does not ask to allow it.
 	LoopbackOnly bool
@@ -76,6 +80,9 @@ type Room struct {
 
 // New makes a room member; Run joins.
 func New(config Config, handler Handler, logger *slog.Logger) *Room {
+	if os.Getenv("FOLDERSYNC_FORCE_TUNNEL") != "" {
+		config.ForceTunnel = true
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -235,7 +242,15 @@ func (r *Room) addPeer(member Member, initiator bool, servers []webrtc.ICEServer
 	peer := &Peer{Member: member, room: r, initiator: initiator}
 	r.peers[member.ID] = peer
 	r.mu.Unlock()
-	if r.config.ForceRelay {
+	if r.config.ForceTunnel {
+		// No servers and relay only: the connection never comes up, and the
+		// peer goes to the tunnel once the direct grace is over.
+		servers = nil
+		peer.mu.Lock()
+		peer.relayed = true
+		peer.forceRelay = true
+		peer.mu.Unlock()
+	} else if r.config.ForceRelay {
 		relay, err := r.relayServers()
 		if err != nil {
 			r.removePeer(member.ID)
@@ -280,6 +295,20 @@ func (r *Room) closeAll() {
 }
 
 func (r *Room) peerReady(peer *Peer) { r.handler.OnPeerReady(peer) }
+
+// context: the current session's, nil between sessions.
+func (r *Room) context() context.Context {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ctx
+}
+
+// noteRelayQuota: the service refused the relay or the tunnel for today.
+func (r *Room) noteRelayQuota() {
+	r.mu.Lock()
+	r.relayQuotaAt = time.Now()
+	r.mu.Unlock()
+}
 
 // peerClosed: a connection closed. A relay rebuild closes the old one on
 // purpose; only the current connection's close means the peer is gone.

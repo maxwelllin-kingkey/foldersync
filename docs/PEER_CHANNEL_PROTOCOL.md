@@ -166,6 +166,35 @@ Every connection opens two **negotiated** (`negotiated: true`), ordered
 - ids 2 and up are reserved for future application profiles (for example one
   per TCP connection in a tunnel).
 
+### 5.3 Tunnel (apps only)
+
+The last way between two apps, when neither a direct path nor the relay comes
+up (a network that lets out only HTTPS on 443, or the relay allowance used
+up). Web pages do not tunnel.
+
+- A side that wants it sends the signal `{ "kind": "tunnel", "key": <X25519
+  public key, base64url> }`; a side that receives one and has not sent its own
+  answers with its own. Both then open
+  `wss://<host>/api/drop/rooms/<room>/tunnel?pair=<pair>&side=<own peer id>`,
+  where `pair` is the first 32 characters of base64url(SHA-256("foldersync
+  tunnel\0" + lower id + "\0" + higher id)).
+- The server sends the text `paired` to both once both are there, then passes
+  binary messages from one to the other unchanged. Either side leaving closes
+  the other; each side opens the tunnel again while it still needs it.
+- Each side first sends 32 random bytes (its salt). Keys:
+  HKDF-SHA256(X25519 secret, salt = lower id's salt ‖ higher id's salt,
+  info "foldersync tunnel 1", 64 bytes); the first 32 seal what the lower id
+  sends, the rest what the higher id sends. Every later message is AES-256-GCM
+  sealed with a 12-byte nonce of four zero bytes and a 64-bit big-endian
+  counter of messages sent; the server sees only sizes.
+- An opened message is one byte of kind, then content: 0 control packet (§6,
+  including the hello), 1 bulk text, 2 bulk binary, 3 acknowledgement (8
+  bytes, big-endian: bulk bytes taken in all). The receiver acknowledges every
+  1 MiB; the sender holds bulk messages while more than 4 MiB is
+  unacknowledged (as §8.2).
+- A tunneled connection counts as relayed. The server bounds what a network
+  opens in a day and what one tunnel carries.
+
 ## 6. Control packets
 
 ### 6.1 Encoding

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 
 	"github.com/coder/websocket"
@@ -16,7 +17,7 @@ import (
 
 // Start runs a room service on a local port; close it when done.
 func Start() *httptest.Server {
-	return httptest.NewServer(&Server{members: map[string]*websocket.Conn{}, names: map[string]string{}})
+	return httptest.NewServer(&Server{members: map[string]*websocket.Conn{}, names: map[string]string{}, tunnels: map[string]map[string]*websocket.Conn{}})
 }
 
 // Server is a stand-in for the Drop room service (PCP/1 §4): welcome,
@@ -26,6 +27,10 @@ type Server struct {
 	members map[string]*websocket.Conn
 	names   map[string]string
 	next    int
+	// tunnels: per pair, each side's socket (the service's tunnel, index.ts dropRoomTunnel).
+	tunnels map[string]map[string]*websocket.Conn
+	// Tunneled counts the frames passed through tunnels.
+	Tunneled int
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +46,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if strings.HasSuffix(r.URL.Path, "/tunnel") {
+		s.tunnel(ctx, conn, r.URL.Query().Get("pair"), r.URL.Query().Get("side"))
+		return
+	}
 	s.mu.Lock()
 	s.next++
 	id := "peer" + string(rune('0'+s.next))
@@ -76,6 +85,69 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if json.Unmarshal(data, &message) == nil && message.Type == "signal" {
 			s.send(ctx, message.To, map[string]any{"type": "signal", "from": id, "data": message.Data})
+		}
+	}
+}
+
+// tunnel pairs two sides' sockets and passes binary frames between them, as
+// the service does; one side leaving closes the other.
+func (s *Server) tunnel(ctx context.Context, conn *websocket.Conn, pair, side string) {
+	conn.SetReadLimit(1 << 20)
+	s.mu.Lock()
+	sides := s.tunnels[pair]
+	if sides == nil || sides[side] != nil {
+		for _, old := range sides {
+			_ = old.CloseNow()
+		}
+		sides = map[string]*websocket.Conn{}
+		s.tunnels[pair] = sides
+	}
+	sides[side] = conn
+	paired := len(sides) == 2
+	list := []*websocket.Conn{}
+	for _, each := range sides {
+		list = append(list, each)
+	}
+	s.mu.Unlock()
+	if paired {
+		for _, each := range list {
+			_ = each.Write(ctx, websocket.MessageText, []byte("paired"))
+		}
+	}
+	defer func() {
+		s.mu.Lock()
+		if s.tunnels[pair][side] == conn {
+			for other, each := range s.tunnels[pair] {
+				if other != side {
+					_ = each.CloseNow()
+				}
+			}
+			delete(s.tunnels, pair)
+		}
+		s.mu.Unlock()
+	}()
+	for {
+		kind, data, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		if kind != websocket.MessageBinary {
+			if string(data) == "ping" {
+				_ = conn.Write(ctx, websocket.MessageText, []byte("pong"))
+			}
+			continue
+		}
+		s.mu.Lock()
+		var partner *websocket.Conn
+		for other, each := range s.tunnels[pair] {
+			if other != side {
+				partner = each
+			}
+		}
+		s.Tunneled++
+		s.mu.Unlock()
+		if partner != nil {
+			_ = partner.Write(ctx, websocket.MessageBinary, data)
 		}
 	}
 }

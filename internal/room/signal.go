@@ -46,6 +46,8 @@ type signalData struct {
 	Client      string                     `json:"client,omitempty"`
 	// Fresh: on "relay" between two desktops, the connection is rebuilt with relay servers.
 	Fresh bool `json:"fresh,omitempty"`
+	// Key: on "tunnel", the sender's public key for the tunnel (tunnel.go).
+	Key string `json:"key,omitempty"`
 }
 
 // ClientName is what a desktop sync member puts in its signals.
