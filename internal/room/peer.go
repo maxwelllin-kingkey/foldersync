@@ -46,6 +46,10 @@ type Peer struct {
 	forceRelay bool
 	queued     []webrtc.ICECandidateInit
 
+	// negotiate: a relay rebuild and the other side's descriptions and
+	// candidates take turns, so an offer for the rebuilt connection is never
+	// answered by the one being replaced.
+	negotiate sync.Mutex
 	mu        sync.Mutex
 	drained   chan struct{}
 	closed    bool
@@ -269,6 +273,16 @@ func (p *Peer) onSignal(data signalData) {
 		p.Desktop = true
 		p.mu.Unlock()
 	}
+	if data.Kind == "relay" {
+		// Either side may fall back first: whichever does, the side that
+		// offered at the start offers again on the rebuilt connection.
+		if data.Fresh {
+			p.rebuildWithRelay(p.initiator)
+		}
+		return
+	}
+	p.negotiate.Lock()
+	defer p.negotiate.Unlock()
 	p.mu.Lock()
 	pc := p.pc
 	p.mu.Unlock()
@@ -305,10 +319,6 @@ func (p *Peer) onSignal(data signalData) {
 			return
 		}
 		_ = pc.AddICECandidate(*data.Candidate)
-	case "relay":
-		if data.Fresh {
-			p.rebuildWithRelay(false)
-		}
 	}
 }
 
@@ -368,6 +378,8 @@ func (p *Peer) rebuildWithRelay(offer bool) {
 	}
 	p.relayed = true
 	p.mu.Unlock()
+	p.negotiate.Lock()
+	defer p.negotiate.Unlock()
 	servers, err := p.room.relayServers()
 	if err != nil {
 		p.room.logger.Warn("relay credentials unavailable", "err", err)

@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/hi.json: change that, not this. */
+"Back up photos with ${applicationName}" = "${applicationName} से फ़ोटो का बैकअप";
+"${applicationName} back up photos" = "${applicationName} फ़ोटो बैकअप";

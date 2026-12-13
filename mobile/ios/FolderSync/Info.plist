@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh-Hant</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>FolderSync</string>
 	<key>CFBundleExecutable</key>
@@ -25,9 +25,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>掃描電腦或網頁上的房間 QR code 來加入房間（畫面只在 iPhone 上辨識，不會傳出去）。</string>
+	<string>Scan a room's QR code on a computer or web page to join it (the image is read on the phone and never sent).</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FolderSync 會把你的相片和影片備份到你自己的電腦。</string>
+	<string>FolderSync backs up your photos and videos to your own computer.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
@@ -38,6 +38,23 @@
 		<string>app.foldersync.refresh</string>
 		<string>app.foldersync.night</string>
 		<string>app.foldersync.continued.*</string>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.item</string>
+				<string>public.content</string>
+				<string>public.data</string>
+			</array>
+		</dict>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
@@ -53,6 +70,8 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

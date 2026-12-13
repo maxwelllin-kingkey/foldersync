@@ -60,9 +60,9 @@ sealed interface Page {
 fun FilesCard(activity: MainActivity, state: PhoneState, go: (Page) -> Unit) {
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("和電腦同步的檔案", fontWeight = FontWeight.SemiBold)
+      Text(t(R.string.files_section), fontWeight = FontWeight.SemiBold)
       if (state.kept.isEmpty()) {
-        Text("選擇電腦資料夾裡的檔案或資料夾，放在手機上，兩邊修改都會同步。")
+        Text(t(R.string.files_intro))
       }
       for (folder in state.kept) {
         Row(
@@ -74,20 +74,21 @@ fun FilesCard(activity: MainActivity, state: PhoneState, go: (Page) -> Unit) {
             Text("📁 ${folder.name}")
             val busy = folder.pending + folder.incoming
             Text(
-              "${folder.files} 個檔案" + if (busy > 0) "・同步中 $busy 個" else "",
+              if (busy > 0) t(R.string.files_syncing, folder.files, busy) else t(R.string.files_count, folder.files),
               style = MaterialTheme.typography.bodySmall,
             )
           }
-          Text("開啟", color = MaterialTheme.colorScheme.primary)
+          Text(t(R.string.open), color = MaterialTheme.colorScheme.primary)
         }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { go(Page.Choose) }, modifier = Modifier.testTag("choose-files")) { Text("選擇要同步的檔案") }
+        OutlinedButton(onClick = { go(Page.Choose) }, modifier = Modifier.testTag("choose-files")) { Text(t(R.string.choose_files)) }
       }
       if (state.kept.isNotEmpty()) Text(
-        "也可以在手機的「檔案」App 左側的 FolderSync 開啟、編輯這些檔案。",
+        t(R.string.files_app_note),
         style = MaterialTheme.typography.bodySmall,
       )
+      Text(t(R.string.inbox_note, t(R.string.inbox_name)), style = MaterialTheme.typography.bodySmall)
     }
   }
 }
@@ -95,7 +96,7 @@ fun FilesCard(activity: MainActivity, state: PhoneState, go: (Page) -> Unit) {
 @Composable
 private fun PageHeader(title: String, back: () -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    TextButton(onClick = back, modifier = Modifier.testTag("back")) { Text("‹ 返回") }
+    TextButton(onClick = back, modifier = Modifier.testTag("back")) { Text(t(R.string.back)) }
     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
       maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
@@ -111,14 +112,14 @@ fun ChoosePage(state: PhoneState, go: (Page) -> Unit, back: () -> Unit) {
       delay(2_000)
     }
   }
-  PageHeader("選擇要同步的檔案", back)
-  Text("點資料夾查看裡面的檔案，勾選的檔案和資料夾會下載到手機，之後兩邊的修改、新增和刪除都會同步。")
+  PageHeader(t(R.string.choose_files), back)
+  Text(t(R.string.choose_intro))
   val list = folders
   when {
-    list == null -> Text("讀取中…")
+    list == null -> Text(t(R.string.loading))
     list.isEmpty() && state.connected.isEmpty() && state.held -> Text(Network.HELD_TEXT)
-    list.isEmpty() && state.connected.isEmpty() -> Text("目前沒有電腦在線上。電腦開著 FolderSync 時才看得到它的資料夾。")
-    list.isEmpty() -> Text("房間裡的電腦還沒有同步任何資料夾。")
+    list.isEmpty() && state.connected.isEmpty() -> Text(t(R.string.no_computer_folders))
+    list.isEmpty() -> Text(t(R.string.no_room_folders))
   }
   for (folder in list.orEmpty()) {
     Card(Modifier.fillMaxWidth().clickable { go(Page.Browse(folder.id, folder.name, "")) }.testTag("room-folder-${folder.name}")) {
@@ -126,10 +127,10 @@ fun ChoosePage(state: PhoneState, go: (Page) -> Unit, back: () -> Unit) {
         Text("📁 ${folder.name}", fontWeight = FontWeight.SemiBold)
         Text(
           when {
-            folder.whole -> "整個資料夾都在手機上"
-            folder.held -> "已選 ${folder.chosen} 項"
-            else -> "未選擇"
-          } + if (folder.devices.isNotEmpty()) "・在 ${folder.devices.joinToString("、")}" else "・電腦不在線上",
+            folder.whole -> t(R.string.folder_whole)
+            folder.held -> t(R.string.folder_chosen, folder.chosen)
+            else -> t(R.string.folder_none)
+          } + if (folder.devices.isNotEmpty()) t(R.string.folder_on, folder.devices.joinToString(t(R.string.list_separator))) else t(R.string.folder_offline),
           style = MaterialTheme.typography.bodySmall,
         )
       }
@@ -160,20 +161,20 @@ fun BrowsePage(activity: MainActivity, page: Page.Browse, go: (Page) -> Unit, ba
   PageHeader(if (page.dir.isEmpty()) page.name else page.name + "/" + page.dir, back)
   val current = view
   if (current == null) {
-    Text("讀取中…")
+    Text(t(R.string.loading))
     return
   }
-  if (!current.online) Text("沒有存放這個資料夾的電腦在線上。", color = MaterialTheme.colorScheme.error)
-  else if (!current.ready) Text("正在讀取電腦上的檔案清單…")
+  if (!current.online) Text(t(R.string.browse_offline), color = MaterialTheme.colorScheme.error)
+  else if (!current.ready) Text(t(R.string.browse_reading))
   error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
   if (page.dir.isEmpty()) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Checkbox(checked = current.whole, onCheckedChange = { choose("", true, it) }, modifier = Modifier.testTag("whole"))
-      Text("整個資料夾", Modifier.weight(1f))
+      Text(t(R.string.whole_folder), Modifier.weight(1f))
     }
     HorizontalDivider()
   }
-  if (current.ready && current.items.isEmpty()) Text("這裡沒有檔案。")
+  if (current.ready && current.items.isEmpty()) Text(t(R.string.empty_here))
   for (item in current.items) {
     Row(Modifier.fillMaxWidth().testTag("item-${item.name}"), verticalAlignment = Alignment.CenterVertically) {
       val box = when (item.chosen) {
@@ -189,10 +190,10 @@ fun BrowsePage(activity: MainActivity, page: Page.Browse, go: (Page) -> Unit, ba
       ) {
         Text((if (item.dir) "📁 " else "") + item.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-          if (item.dir) "${item.files} 個檔案・${Formatter.formatShortFileSize(activity, item.size)}"
+          if (item.dir) t(R.string.dir_summary, item.files, Formatter.formatShortFileSize(activity, item.size))
           else Formatter.formatShortFileSize(activity, item.size) + when {
-            item.here -> "・已在手機上"
-            item.chosen == "all" -> "・下載中"
+            item.here -> t(R.string.file_here)
+            item.chosen == "all" -> t(R.string.file_downloading)
             else -> ""
           },
           style = MaterialTheme.typography.bodySmall,
@@ -230,10 +231,10 @@ fun LocalPage(activity: MainActivity, page: Page.Local, go: (Page) -> Unit, back
   val relative = page.dir.relativeTo(page.root).path.replace(File.separatorChar, '/')
   PageHeader(if (relative.isEmpty()) page.name else page.name + "/" + relative, back)
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    OutlinedButton(onClick = { add.launch(arrayOf("*/*")) }, modifier = Modifier.testTag("add-files")) { Text("加入檔案") }
-    OutlinedButton(onClick = { making = true }, modifier = Modifier.testTag("new-folder")) { Text("新增資料夾") }
+    OutlinedButton(onClick = { add.launch(arrayOf("*/*")) }, modifier = Modifier.testTag("add-files")) { Text(t(R.string.add_files)) }
+    OutlinedButton(onClick = { making = true }, modifier = Modifier.testTag("new-folder")) { Text(t(R.string.new_folder)) }
   }
-  if (entries.isEmpty()) Text("這裡沒有檔案。")
+  if (entries.isEmpty()) Text(t(R.string.empty_here))
   for (file in entries) {
     var menu by remember(file) { mutableStateOf(false) }
     Row(
@@ -254,29 +255,29 @@ fun LocalPage(activity: MainActivity, page: Page.Local, go: (Page) -> Unit, back
         TextButton(onClick = { menu = true }, modifier = Modifier.testTag("menu-${file.name}")) { Text("⋮") }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
           if (!file.isDirectory) {
-            DropdownMenuItem(text = { Text("開啟") }, onClick = { menu = false; activity.openFile(file) })
-            DropdownMenuItem(text = { Text("分享") }, onClick = { menu = false; activity.shareFile(file) })
+            DropdownMenuItem(text = { Text(t(R.string.open)) }, onClick = { menu = false; activity.openFile(file) })
+            DropdownMenuItem(text = { Text(t(R.string.share)) }, onClick = { menu = false; activity.shareFile(file) })
           }
-          DropdownMenuItem(text = { Text("重新命名") }, onClick = { menu = false; renaming = file })
-          DropdownMenuItem(text = { Text("刪除") }, onClick = { menu = false; deleting = file }, modifier = Modifier.testTag("delete"))
+          DropdownMenuItem(text = { Text(t(R.string.rename)) }, onClick = { menu = false; renaming = file })
+          DropdownMenuItem(text = { Text(t(R.string.delete)) }, onClick = { menu = false; deleting = file }, modifier = Modifier.testTag("delete"))
         }
       }
     }
   }
-  if (making) NameDialog("新增資料夾", "", { making = false }) { name ->
-    if (File(page.dir, name).exists()) "已經有這個名稱" else if (File(page.dir, name).mkdirs()) null.also { tick++ } else "無法建立"
+  if (making) NameDialog(t(R.string.new_folder), "", { making = false }) { name ->
+    if (File(page.dir, name).exists()) t(R.string.name_taken) else if (File(page.dir, name).mkdirs()) null.also { tick++ } else t(R.string.cannot_create)
   }
   renaming?.let { file ->
-    NameDialog("重新命名", file.name, { renaming = null }) { name ->
+    NameDialog(t(R.string.rename), file.name, { renaming = null }) { name ->
       val target = File(file.parentFile, name)
-      if (target.exists()) "已經有這個名稱" else if (file.renameTo(target)) null.also { tick++ } else "無法重新命名"
+      if (target.exists()) t(R.string.name_taken) else if (file.renameTo(target)) null.also { tick++ } else t(R.string.cannot_rename)
     }
   }
   deleting?.let { file ->
     AlertDialog(
       onDismissRequest = { deleting = null },
-      title = { Text("刪除「${file.name}」？") },
-      text = { Text("電腦上的這個${if (file.isDirectory) "資料夾" else "檔案"}也會一起刪除（電腦上的 FolderSync 會先移到它的垃圾桶資料夾）。") },
+      title = { Text(t(R.string.delete_title, file.name)) },
+      text = { Text(t(R.string.delete_body)) },
       confirmButton = {
         TextButton(onClick = {
           val target = file
@@ -285,9 +286,9 @@ fun LocalPage(activity: MainActivity, page: Page.Local, go: (Page) -> Unit, back
             withContext(Dispatchers.IO) { target.deleteRecursively() }
             tick++
           }
-        }, modifier = Modifier.testTag("confirm-delete")) { Text("刪除", color = MaterialTheme.colorScheme.error) }
+        }, modifier = Modifier.testTag("confirm-delete")) { Text(t(R.string.delete), color = MaterialTheme.colorScheme.error) }
       },
-      dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
+      dismissButton = { TextButton(onClick = { deleting = null }) { Text(t(R.string.cancel)) } },
     )
   }
 }
@@ -308,11 +309,11 @@ private fun NameDialog(title: String, initial: String, dismiss: () -> Unit, done
     },
     confirmButton = {
       TextButton(onClick = {
-        error = if (!LocalFiles.validName(name)) "名稱不能是空的，也不能有 / \\ : * ? \" < > | 或以 . 開頭" else done(name)
+        error = if (!LocalFiles.validName(name)) t(R.string.name_invalid) else done(name)
         if (error == null) dismiss()
-      }, modifier = Modifier.testTag("name-ok")) { Text("確定") }
+      }, modifier = Modifier.testTag("name-ok")) { Text(t(R.string.confirm)) }
     },
-    dismissButton = { TextButton(onClick = dismiss) { Text("取消") } },
+    dismissButton = { TextButton(onClick = dismiss) { Text(t(R.string.cancel)) } },
   )
 }
 
@@ -327,7 +328,7 @@ fun MainActivity.openFile(file: File) {
   val intent = Intent(Intent.ACTION_VIEW).setDataAndType(documentUri(file), FilesProvider.mimeOf(file.name))
     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
   runCatching { startActivity(intent) }.onFailure {
-    android.widget.Toast.makeText(this, "手機上沒有可以開啟這種檔案的 App", android.widget.Toast.LENGTH_SHORT).show()
+    android.widget.Toast.makeText(this, t(R.string.no_app_to_open), android.widget.Toast.LENGTH_SHORT).show()
   }
 }
 
@@ -337,14 +338,15 @@ fun MainActivity.shareFile(file: File) {
   runCatching { startActivity(Intent.createChooser(intent, file.name)) }
 }
 
-/** When a file was changed, in Chinese whatever the phone's language: 今天 14:05, 12月3日, 2025年12月3日. */
+/** When a file was changed, in the phone's language: today's time, else the date (and the time, this year). */
 fun modified(millis: Long): String {
   val then = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
   val now = java.time.ZonedDateTime.now()
-  val pattern = when {
-    then.toLocalDate() == now.toLocalDate() -> "今天 HH:mm"
-    then.year == now.year -> "M月d日 HH:mm"
-    else -> "yyyy年M月d日"
+  val short = java.time.format.FormatStyle.SHORT
+  val medium = java.time.format.FormatStyle.MEDIUM
+  return when {
+    then.toLocalDate() == now.toLocalDate() -> t(R.string.today_at, then.format(java.time.format.DateTimeFormatter.ofLocalizedTime(short)))
+    then.year == now.year -> then.format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(medium, short))
+    else -> then.format(java.time.format.DateTimeFormatter.ofLocalizedDate(medium))
   }
-  return then.format(java.time.format.DateTimeFormatter.ofPattern(pattern))
 }

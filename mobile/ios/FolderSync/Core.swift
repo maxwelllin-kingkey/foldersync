@@ -46,6 +46,8 @@ enum Core {
         if opened { return }
         var error: NSError?
         let data = support.appendingPathComponent("core", isDirectory: true)
+        // The sync's own messages in the language the app shows.
+        FoldersyncSetLanguage(Bundle.main.preferredLocalizations.first ?? "en")
         opened = FoldersyncOpen(data.path, deviceName, version, &error)
         if opened { _ = FoldersyncSetFilesRoot(filesRoot.path, &error) }
     }
@@ -83,7 +85,7 @@ enum Core {
     }
 
     private static func message(_ error: NSError?) -> String {
-        error?.localizedDescription ?? "發生錯誤"
+        error?.localizedDescription ?? L("error_generic")
     }
 
     static func join(_ entered: String) -> String? {
@@ -146,6 +148,40 @@ enum Core {
         open()
         var error: NSError?
         return FoldersyncChoose(folderID, path, dir, on, &error) ? nil : message(error)
+    }
+
+    /// Copies files another app shared ("Open in" / the share sheet) into the
+    /// inbox, "Received files", which goes to the room's computers and stays
+    /// here too; returns the message to show. Runs on the core's queue.
+    static func receive(_ urls: [URL]) -> String {
+        open()
+        guard !state().room.isEmpty else { return L("share_not_in_room") }
+        var error: NSError?
+        let inbox = FoldersyncInbox(L("inbox_name"), &error)
+        guard error == nil, !inbox.isEmpty else { return L("share_failed") }
+        let manager = FileManager.default
+        let systemInbox = filesRoot.appendingPathComponent("Inbox", isDirectory: true).standardizedFileURL.path + "/"
+        var copied = 0
+        for url in urls where url.isFileURL {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let target = URL(fileURLWithPath: FoldersyncInboxPlace(inbox, url.lastPathComponent))
+            // Written beside it under a hidden name, then renamed: the sync never sees half a file.
+            let part = URL(fileURLWithPath: inbox).appendingPathComponent(".importing-\(UUID().uuidString).tmp")
+            do {
+                try manager.copyItem(at: url, to: part)
+                try manager.moveItem(at: part, to: target)
+                copied += 1
+            } catch {
+                try? manager.removeItem(at: part)
+            }
+            // The system's copy for "Open in" (Documents/Inbox) is not kept twice.
+            if url.standardizedFileURL.path.hasPrefix(systemInbox) { try? manager.removeItem(at: url) }
+        }
+        let leftover = filesRoot.appendingPathComponent("Inbox", isDirectory: true)
+        if (try? manager.contentsOfDirectory(atPath: leftover.path))?.isEmpty == true { try? manager.removeItem(at: leftover) }
+        guard copied > 0 else { return L("share_failed") }
+        return L("share_saved", URL(fileURLWithPath: inbox).lastPathComponent, String(copied))
     }
 
     static func saveCrash(_ text: String) {
@@ -352,6 +388,4 @@ final class NetworkWatch {
 
     /// On a network, but one not to use now (mobile data not allowed, or today's limit reached).
     var held: Bool { connected && !allowed }
-
-    static let heldText = "現在用的是行動數據，連上 Wi-Fi 才會連到電腦"
 }

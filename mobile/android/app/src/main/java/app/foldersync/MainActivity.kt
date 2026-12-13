@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -83,7 +84,12 @@ class MainActivity : ComponentActivity() {
     if (savedInstanceState == null) opened.value = intent?.data?.toString()
     setContent {
       MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF167E72), secondary = Color(0xFF167E72))) {
-        Surface(Modifier.fillMaxSize()) { Screen(this) }
+        Surface(Modifier.fillMaxSize()) {
+          // Tablets, foldables opened and landscape: a readable column in the middle.
+          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 680.dp)) { Screen(this@MainActivity) }
+          }
+        }
       }
     }
   }
@@ -177,9 +183,9 @@ private fun Screen(activity: MainActivity) {
     Text("FolderSync", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     if (newer.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("newer")) {
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("有新版本 $newer", fontWeight = FontWeight.SemiBold)
-        Text("下載後打開安裝即可更新，設定和備份紀錄都會保留。")
-        Button(onClick = { activity.open(WEBSITE_APK) }) { Text("下載新版本") }
+        Text(t(R.string.update_available, newer), fontWeight = FontWeight.SemiBold)
+        Text(t(R.string.update_body))
+        Button(onClick = { activity.open(WEBSITE_APK) }) { Text(t(R.string.update_download)) }
       }
     }
     if (state != null) OpenedLink(activity, state, reload)
@@ -234,18 +240,18 @@ private fun OpenedLink(activity: MainActivity, state: PhoneState, changed: () ->
       code.isNotEmpty() && state.room.isEmpty() -> join()
     }
   }
-  val problem = failed ?: if (code.isEmpty()) "這個連結不是 FolderSync 房間的 QR code。" else null
+  val problem = failed ?: if (code.isEmpty()) t(R.string.link_not_room) else null
   if (problem != null || other) {
     AlertDialog(
       onDismissRequest = done,
-      title = { Text(if (problem != null) "無法加入房間" else "改加入房間 $code？") },
-      text = { Text(problem ?: "這支手機目前在房間 ${state.room}。改加入後，相片會備份到新房間的電腦；原房間的電腦不再收到新相片。") },
+      title = { Text(if (problem != null) t(R.string.join_failed) else t(R.string.switch_room_title, code)) },
+      text = { Text(problem ?: t(R.string.switch_room_body, state.room)) },
       confirmButton = {
-        if (problem == null) TextButton(onClick = join, modifier = Modifier.testTag("switch-room")) { Text("改加入") }
-        else TextButton(onClick = done) { Text("好") }
+        if (problem == null) TextButton(onClick = join, modifier = Modifier.testTag("switch-room")) { Text(t(R.string.switch_room)) }
+        else TextButton(onClick = done) { Text(t(R.string.ok)) }
       },
       dismissButton = {
-        if (problem == null) TextButton(onClick = done, modifier = Modifier.testTag("stay")) { Text("留在原房間") }
+        if (problem == null) TextButton(onClick = done, modifier = Modifier.testTag("stay")) { Text(t(R.string.stay_in_room)) }
       },
     )
   }
@@ -266,23 +272,23 @@ private fun JoinRoom(activity: MainActivity, changed: () -> Unit) {
       }
     }
   }
-  Text("把手機的相片和影片自動備份到你的電腦。")
-  Text("在電腦的 FolderSync 設定（或網頁版的「手機掃描加入」）會看到房間的 QR code：")
+  Text(t(R.string.app_tagline))
+  Text(t(R.string.join_where_qr))
   if (scanning) {
     RoomScanner(onCode = { scanning = false; joinWith(it) }, onCancel = { scanning = false })
   } else {
-    Button(onClick = { error = null; scanning = true }, modifier = Modifier.testTag("scan")) { Text("掃描 QR code") }
+    Button(onClick = { error = null; scanning = true }, modifier = Modifier.testTag("scan")) { Text(t(R.string.scan_qr)) }
   }
-  Text("或輸入房間代碼：")
+  Text(t(R.string.or_enter_code))
   OutlinedTextField(
-    value = code, onValueChange = { code = it; error = null }, label = { Text("房間代碼") }, singleLine = true,
+    value = code, onValueChange = { code = it; error = null }, label = { Text(t(R.string.room_code)) }, singleLine = true,
     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
     modifier = Modifier.fillMaxWidth().testTag("room-code"),
   )
   error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-  OutlinedButton(onClick = { joinWith(code) }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text("加入") }
+  OutlinedButton(onClick = { joinWith(code) }, enabled = code.isNotBlank(), modifier = Modifier.testTag("join")) { Text(t(R.string.join)) }
   Text(
-    "手機把相片和影片傳到電腦（電腦上刪除不會影響手機）；加入後也可以選擇電腦上要同步到手機的檔案。",
+    t(R.string.join_note),
     style = MaterialTheme.typography.bodySmall,
   )
 }
@@ -291,22 +297,22 @@ private fun JoinRoom(activity: MainActivity, changed: () -> Unit) {
 private fun RoomCard(activity: MainActivity, state: PhoneState, changed: () -> Unit) {
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("房間 ${state.room}", fontWeight = FontWeight.SemiBold)
+      Text(t(R.string.room_title, state.room), fontWeight = FontWeight.SemiBold)
       Text(
-        if (state.connected.isNotEmpty()) "在線上的電腦：" + state.connected.joinToString("、")
+        if (state.connected.isNotEmpty()) t(R.string.computers_online, state.connected.joinToString(t(R.string.list_separator)))
         else if (state.held) Network.HELD_HERE
-        else if (state.running) "目前沒有電腦在線上。電腦開著 FolderSync 時才能備份和同步。"
-        else "備份或同步檔案時會連到房間裡的電腦。",
+        else if (state.running) t(R.string.no_computer_online)
+        else t(R.string.connects_when_needed),
         modifier = Modifier.testTag("devices"),
       )
-      if (state.relayQuota) Text("今天這個網路的中繼額度已用完，只能直接連線。", style = MaterialTheme.typography.bodySmall)
+      if (state.relayQuota) Text(t(R.string.relay_quota), style = MaterialTheme.typography.bodySmall)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.web.isNotEmpty()) OutlinedButton(onClick = { activity.open(state.web) }) { Text("瀏覽房間的檔案") }
+        if (state.web.isNotEmpty()) OutlinedButton(onClick = { activity.open(state.web) }) { Text(t(R.string.browse_room_files)) }
         TextButton(onClick = {
           Core.later { Core.leave() }
           activity.settingsChanged()
           changed()
-        }) { Text("離開房間") }
+        }) { Text(t(R.string.leave_room)) }
       }
     }
   }
@@ -323,7 +329,7 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
   val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
     if (uris.isNotEmpty()) Core.later {
       val copied = Picked.add(context, uris)
-      pickedNote = if (copied == uris.size) "已加入 $copied 個，會傳到電腦" else "加入了 $copied / ${uris.size} 個（有些無法讀取）"
+      pickedNote = if (copied == uris.size) t(R.string.picked_added, copied) else t(R.string.picked_partly, copied, uris.size)
       activity.settingsChanged()
     }
   }
@@ -336,20 +342,20 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
   }
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Setting("備份相片和影片", backup, "backup") {
+      Setting(t(R.string.backup_photos), backup, "backup") {
         backup = it
         Prefs.setBackup(context, it)
         if (it && !picking && Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
         activity.settingsChanged()
       }
       if (backup) {
-        Choice("全部（新拍的自動備份）", !picking, "scope-all") {
+        Choice(t(R.string.scope_all), !picking, "scope-all") {
           picking = false
           Prefs.setScope(context, "all")
           if (Photos.access(context) != Photos.Access.Full) ask.launch(Photos.permissions())
           activity.settingsChanged()
         }
-        Choice("只傳我選的", picking, "scope-selected") {
+        Choice(t(R.string.scope_selected), picking, "scope-selected") {
           picking = true
           Prefs.setScope(context, "selected")
           activity.settingsChanged()
@@ -359,32 +365,32 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
         Button(
           onClick = { pick.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
           modifier = Modifier.testTag("pick"),
-        ) { Text("選擇相片和影片") }
+        ) { Text(t(R.string.pick_photos)) }
         pickedNote?.let { Text(it) }
         Text(
-          if (waiting > 0) "還有 $waiting 個等待傳到電腦" + if (state.connected.isEmpty()) "（電腦上線時傳送）" else "…"
-          else "選的相片會傳到電腦的「${state.device} 選取的相片」資料夾。",
+          if (waiting > 0) (if (state.connected.isEmpty()) t(R.string.picked_waiting_offline, waiting) else t(R.string.picked_waiting, waiting) + "…")
+          else t(R.string.picked_where, t(R.string.folder_picked, state.device)),
           modifier = Modifier.testTag("picked-waiting"),
         )
       }
       if (backup && !picking) {
         when (access) {
-          Photos.Access.None -> Notice("需要允許讀取相片和影片才能備份。", "允許") { ask.launch(Photos.permissions()) }
-          Photos.Access.Partial -> Notice("你只允許了部分相片。要全部備份，請在 App 設定的「相片和影片」改成「全部允許」；或改選「只傳我選的」。", "開啟設定") { activity.openAppSettings() }
+          Photos.Access.None -> Notice(t(R.string.photos_needed), t(R.string.allow)) { ask.launch(Photos.permissions()) }
+          Photos.Access.Partial -> Notice(t(R.string.photos_partial), t(R.string.open_settings)) { activity.openAppSettings() }
           Photos.Access.Full -> {
-            if (!location) Notice("沒有「相片位置」權限時，備份的相片會少了拍攝地點。", "允許") {
+            if (!location) Notice(t(R.string.location_needed), t(R.string.allow)) {
               ask.launch(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION))
             }
             Progress(activity, state, allowed)
           }
         }
-        Setting("也備份截圖、下載的圖片和其他影片（Pictures、Movies）", others, "others") {
+        Setting(t(R.string.backup_others), others, "others") {
           others = it
           Prefs.setOthers(context, it)
           activity.settingsChanged()
         }
       }
-      Setting("允許使用行動數據（預設只用 Wi-Fi）", mobileData, "mobile-data") {
+      Setting(t(R.string.mobile_data), mobileData, "mobile-data") {
         mobileData = it
         Prefs.setMobileData(context, it)
         activity.settingsChanged()
@@ -392,10 +398,10 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
       if (mobileData) MobileDataLimit(activity, state)
       if (backup || state.kept.isNotEmpty()) {
         Text(
-          "有些手機會停掉在背景的 App。如果備份常常停住，請在 App 設定的「電池」改成「不限制」。",
+          t(R.string.battery_note),
           style = MaterialTheme.typography.bodySmall,
         )
-        TextButton(onClick = { activity.openAppSettings() }) { Text("開啟 App 設定") }
+        TextButton(onClick = { activity.openAppSettings() }) { Text(t(R.string.open_app_settings)) }
       }
     }
   }
@@ -404,45 +410,45 @@ private fun BackupCard(activity: MainActivity, state: PhoneState, tick: Int) {
 @Composable
 private fun Progress(activity: MainActivity, state: PhoneState, allowed: Boolean) {
   if (state.files > 0) {
-    Text("已備份 ${state.backed} / ${state.files} 個", modifier = Modifier.testTag("progress"))
+    Text(t(R.string.backed_up, state.backed, state.files), modifier = Modifier.testTag("progress"))
     LinearProgressIndicator(progress = { state.backed.toFloat() / state.files }, modifier = Modifier.fillMaxWidth())
   }
   if (state.pending > 0) {
-    Text("還有 ${state.pending} 個（${Formatter.formatShortFileSize(activity, state.pendingBytes)}）等待備份")
+    Text(t(R.string.pending_size, state.pending, Formatter.formatShortFileSize(activity, state.pendingBytes)))
   }
   val status = when {
-    !allowed && !Network.connected(activity) -> "沒有網路連線"
-    !allowed && state.mobileDataOver -> "今天的行動數據上限已用完，等待 Wi-Fi"
-    !allowed -> "等待 Wi-Fi（或在下面允許使用行動數據）"
+    !allowed && !Network.connected(activity) -> t(R.string.status_offline)
+    !allowed && state.mobileDataOver -> t(R.string.status_data_used)
+    !allowed -> t(R.string.status_wifi)
     !state.running -> ""
-    state.connected.isEmpty() -> "等待電腦上線"
-    state.pending > 0 -> "正在備份…"
-    state.runningFor > 20 -> "全部都已備份"
-    else -> "正在和電腦比對…"
+    state.connected.isEmpty() -> t(R.string.status_no_computer)
+    state.pending > 0 -> t(R.string.status_backing_up)
+    state.runningFor > 20 -> t(R.string.status_done)
+    else -> t(R.string.status_comparing)
   }
   if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("status"))
   if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error)
 }
 
 /** A day's mobile data for backing up: the choices (bytes, as shown), 0 for no limit. */
-private val mobileDataLimits = listOf(
-  100_000_000L to "100 MB", 500_000_000L to "500 MB", 1_000_000_000L to "1 GB", 5_000_000_000L to "5 GB", 0L to "不限",
+private fun mobileDataLimits() = listOf(
+  100_000_000L to "100 MB", 500_000_000L to "500 MB", 1_000_000_000L to "1 GB", 5_000_000_000L to "5 GB", 0L to t(R.string.data_unlimited),
 )
 
 @Composable
 private fun MobileDataLimit(activity: MainActivity, state: PhoneState) {
   var open by remember { mutableStateOf(false) }
-  val label = mobileDataLimits.firstOrNull { it.first == state.mobileDataLimit }?.second
+  val label = mobileDataLimits().firstOrNull { it.first == state.mobileDataLimit }?.second
     ?: Formatter.formatShortFileSize(activity, state.mobileDataLimit)
   Row(verticalAlignment = Alignment.CenterVertically) {
     Text(
-      "今天用了 ${Formatter.formatShortFileSize(activity, state.mobileDataUsed)} 行動數據，每天最多",
+      t(R.string.data_used_today, Formatter.formatShortFileSize(activity, state.mobileDataUsed)),
       Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
     )
     Box {
       TextButton(onClick = { open = true }, modifier = Modifier.testTag("mobile-data-limit")) { Text(label) }
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        for ((bytes, text) in mobileDataLimits) {
+        for ((bytes, text) in mobileDataLimits()) {
           DropdownMenuItem(text = { Text(text) }, onClick = {
             open = false
             Core.later { Core.setMobileDataLimit(bytes) }
@@ -461,9 +467,9 @@ private fun PhoneCard(activity: MainActivity, state: PhoneState, changed: () -> 
   val scope = rememberCoroutineScope()
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("這支手機", fontWeight = FontWeight.SemiBold)
+      Text(t(R.string.phone_section), fontWeight = FontWeight.SemiBold)
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(value = name, onValueChange = { name = it; error = null }, label = { Text("名稱（電腦上看到的）") },
+        OutlinedTextField(value = name, onValueChange = { name = it; error = null }, label = { Text(t(R.string.phone_name)) },
           singleLine = true, modifier = Modifier.weight(1f))
         if (name != state.device) Button(onClick = {
           scope.launch {
@@ -473,14 +479,14 @@ private fun PhoneCard(activity: MainActivity, state: PhoneState, changed: () -> 
               changed()
             }
           }
-        }) { Text("儲存") }
+        }) { Text(t(R.string.save)) }
       }
       error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-      Setting("出錯或停止運作時自動回報給我們（不含檔名、房間代碼與手機名稱）", reports, "reports") {
+      Setting(t(R.string.error_reports), reports, "reports") {
         reports = it
         Core.later { Core.setErrorReports(it) }
       }
-      Text("版本 ${state.version}", style = MaterialTheme.typography.bodySmall)
+      Text(t(R.string.version, state.version), style = MaterialTheme.typography.bodySmall)
     }
   }
 }

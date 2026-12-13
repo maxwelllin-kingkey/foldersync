@@ -60,12 +60,12 @@ fun RoomScanner(onCode: (String) -> Unit, onCancel: () -> Unit) {
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     when {
       allowed -> {
-        Text("把相機對準電腦或網頁上的房間 QR code。")
+        Text(t(R.string.scan_aim))
         CameraPreview(onCode)
       }
-      refused -> Text("沒有相機權限就無法掃描；也可以直接輸入房間代碼。")
+      refused -> Text(t(R.string.scan_no_camera))
     }
-    OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("scan-cancel")) { Text("取消掃描") }
+    OutlinedButton(onClick = onCancel, modifier = Modifier.testTag("scan-cancel")) { Text(t(R.string.scan_cancel)) }
   }
 }
 

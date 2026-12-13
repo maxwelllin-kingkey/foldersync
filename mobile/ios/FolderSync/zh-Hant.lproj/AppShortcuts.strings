@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/zh-Hant.json: change that, not this. */
+"Back up photos with ${applicationName}" = "用 ${applicationName} 備份相片";
+"${applicationName} back up photos" = "${applicationName} 備份相片";

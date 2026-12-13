@@ -21,7 +21,7 @@ struct RoomScanner: View {
                     })
                     .ignoresSafeArea(edges: .bottom)
                     .overlay(alignment: .top) {
-                        Text("把相機對準電腦或網頁上的房間 QR code")
+                        Text(L("scan_aim"))
                             .padding(10)
                             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
                             .padding()
@@ -30,19 +30,19 @@ struct RoomScanner: View {
                     ProgressView()
                 default:
                     VStack(spacing: 12) {
-                        Text("沒有相機權限就無法掃描；可以到「設定」允許 FolderSync 使用相機，或直接輸入房間代碼。")
+                        Text(L("scan_no_camera_ios"))
                         if let settings = URL(string: UIApplication.openSettingsURLString) {
-                            Link("打開設定", destination: settings)
+                            Link(L("open_settings"), destination: settings)
                         }
                     }
                     .padding()
                 }
             }
-            .navigationTitle("掃描 QR code")
+            .navigationTitle(L("scan_qr"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }.accessibilityIdentifier("scan-cancel")
+                    Button(L("cancel")) { dismiss() }.accessibilityIdentifier("scan-cancel")
                 }
             }
         }
@@ -73,6 +73,9 @@ final class CameraController: UIViewController, AVCaptureMetadataOutputObjectsDe
     private let queue = DispatchQueue(label: "app.foldersync.scanner")
     private var preview: AVCaptureVideoPreviewLayer?
     private var done = false
+    // Keeps the picture upright when an iPad or a phone turns.
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var turned: NSKeyValueObservation?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -90,6 +93,12 @@ final class CameraController: UIViewController, AVCaptureMetadataOutputObjectsDe
         layer.videoGravity = .resizeAspectFill
         view.layer.addSublayer(layer)
         preview = layer
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: layer)
+        rotation = coordinator
+        layer.connection?.videoRotationAngle = coordinator.videoRotationAngleForHorizonLevelPreview
+        turned = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak layer] coordinator, _ in
+            DispatchQueue.main.async { layer?.connection?.videoRotationAngle = coordinator.videoRotationAngleForHorizonLevelPreview }
+        }
     }
 
     override func viewDidLayoutSubviews() {

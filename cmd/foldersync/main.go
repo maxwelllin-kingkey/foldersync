@@ -447,6 +447,7 @@ func runIcon(install win.Install, background, portable bool) {
 	}
 	go func() {
 		registered := map[string]bool{}
+		receivedAt := ""
 		down := time.Time{}
 		for {
 			select {
@@ -484,6 +485,12 @@ func runIcon(install win.Install, background, portable bool) {
 			}
 			state := current.State()
 			if explorerShell != nil {
+				if state.AcceptRoot != receivedAt {
+					// The received folders show as one entry, at their (new) place.
+					receivedAt = state.AcceptRoot
+					explorerShell.SetReceived(receivedAt)
+					registered = map[string]bool{}
+				}
 				for _, folder := range state.Folders {
 					if !registered[folder.ID] {
 						registered[folder.ID] = explorerShell.Prepare(folder) == nil
@@ -696,11 +703,18 @@ func removeForInstaller(install win.Install) {
 		}
 	}
 	if config, err := app.LoadConfig(app.DataDir()); err == nil && explorer.Available() {
-		shell := explorerFor("", nil)
-		for _, folder := range config.Folders {
-			_ = shell.Remove(folder)
-		}
+		forgetAll(config)
 	}
+}
+
+// forgetAll takes every File Explorer entry of the app away (the files stay).
+func forgetAll(config *app.Config) {
+	shell := explorerFor("", nil)
+	shell.SetReceived(config.AcceptRoot)
+	for _, folder := range config.Folders {
+		_ = shell.Remove(folder)
+	}
+	shell.ReleaseReceived()
 }
 
 func removeApp(install win.Install) {
@@ -717,10 +731,7 @@ func removeApp(install win.Install) {
 		}
 	}
 	if config, err := app.LoadConfig(dir); err == nil && explorer.Available() {
-		shell := explorerFor("", nil)
-		for _, folder := range config.Folders {
-			_ = shell.Remove(folder)
-		}
+		forgetAll(config)
 	}
 	if err := install.Remove(); err != nil {
 		win.Message(product.Name, "移除時發生問題："+err.Error())

@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/tr.json: change that, not this. */
+"NSCameraUsageDescription" = "Katılmak için bir bilgisayardaki veya web sayfasındaki oda QR kodunu tarayın (görüntü telefonda okunur, hiçbir yere gönderilmez).";
+"NSPhotoLibraryUsageDescription" = "FolderSync fotoğraf ve videolarınızı kendi bilgisayarınıza yedekler.";

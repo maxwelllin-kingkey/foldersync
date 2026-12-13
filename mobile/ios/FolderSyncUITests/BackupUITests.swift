@@ -13,6 +13,8 @@ final class BackupUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["FOLDERSYNC_TEST_ORIGIN"] = origin
         app.launchEnvironment["FOLDERSYNC_TEST_ROOM"] = room
+        // The labels this test reads are the Traditional Chinese ones.
+        app.launchArguments += ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"]
         app.launch()
 
         // iOS asks for the photos: all of them.
@@ -55,7 +57,7 @@ final class BackupUITests: XCTestCase {
         let check = app.buttons["check-notes.txt"]
         XCTAssertTrue(check.waitForExistence(timeout: 60), "the computer's files are not listed")
         check.tap()
-        let here = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "已在 iPhone 上")).firstMatch
+        let here = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "已在手機上")).firstMatch
         XCTAssertTrue(here.waitForExistence(timeout: 120), "the chosen file did not come to the iPhone")
         let chosen = XCTAttachment(screenshot: app.screenshot())
         chosen.lifetime = .keepAlways

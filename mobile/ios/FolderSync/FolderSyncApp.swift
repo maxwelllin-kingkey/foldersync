@@ -37,7 +37,10 @@ struct FolderSyncApp: App {
         WindowGroup {
             ContentView().environmentObject(model)
                 // A room's QR code scanned with the Camera app (universal link).
-                .onOpenURL { model.opened = $0.absoluteString }
+                .onOpenURL { url in
+                    // A file shared from another app, or a room's link.
+                    if url.isFileURL { model.receive([url]) } else { model.opened = url.absoluteString }
+                }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { model.opened = url.absoluteString }
                 }
@@ -58,6 +61,8 @@ final class AppModel: ObservableObject {
     @Published var backup = Prefs.backup
     @Published var mobileData = Prefs.mobileData
     @Published var picking = Prefs.picking
+    /// What happened to files another app shared (shown once).
+    @Published var received: String?
     /// A room's QR code link the app was opened with, until handled.
     @Published var opened: String?
     private var poll: Task<Void, Never>?
@@ -146,6 +151,13 @@ final class AppModel: ObservableObject {
             _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
             authorization = PhotoBackup.authorization
             Backup.schedule()
+        }
+    }
+
+    func receive(_ urls: [URL]) {
+        Task {
+            received = await Core.run { Core.receive(urls) }
+            state = await Core.run { Core.state() }
         }
     }
 

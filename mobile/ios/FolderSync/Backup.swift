@@ -180,7 +180,7 @@ enum Backup {
         #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
                 let request = BGContinuedProcessingTaskRequest(
-                    identifier: continuedTask + "." + UUID().uuidString, title: "備份相片", subtitle: "正在把相片和影片傳到電腦")
+                    identifier: continuedTask + "." + UUID().uuidString, title: L("intent_title"), subtitle: L("intent_running"))
                 request.strategy = .fail
                 return (try? BGTaskScheduler.shared.submit(request)) != nil
             }
@@ -200,7 +200,7 @@ enum Backup {
                     let outcome = await run(seconds: 3600, stop: { Task.isCancelled }) { counts in
                         task.progress.totalUnitCount = Int64(max(counts.total, 1))
                         task.progress.completedUnitCount = Int64(counts.done)
-                        task.updateTitle("備份相片", subtitle: "已備份 \(counts.done) / \(counts.total) 個")
+                        task.updateTitle(L("intent_title"), subtitle: L("backed_up", counts.done, counts.total))
                     }
                     task.setTaskCompleted(success: outcome == .done)
                 }
@@ -213,8 +213,8 @@ enum Backup {
 /// "備份相片" for Shortcuts: an automation (arriving home, plugging in the
 /// charger) backs up the new photos without opening the app.
 struct BackUpPhotosIntent: AppIntent {
-    static let title: LocalizedStringResource = "備份相片"
-    static let description = IntentDescription("把新的相片和影片傳到房間裡的電腦。")
+    static let title: LocalizedStringResource = "intent_title"
+    static let description = IntentDescription("intent_description")
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -222,11 +222,11 @@ struct BackUpPhotosIntent: AppIntent {
         let outcome = await Backup.run(seconds: 25, stop: { Task.isCancelled })
         let text: String
         switch outcome {
-        case .done: text = "相片都已備份。"
-        case .stopped: text = "已備份一部分，下次會繼續。"
-        case .noComputer: text = "房間裡的電腦都不在線上。"
-        case .notReady: text = "請先打開 FolderSync，加入房間並開啟備份。"
-        case .noNetwork: text = "現在的網路不能備份（只用 Wi-Fi 時）。"
+        case .done: text = L("intent_done")
+        case .stopped: text = L("intent_stopped")
+        case .noComputer: text = L("intent_no_computer")
+        case .notReady: text = L("intent_not_ready")
+        case .noNetwork: text = L("intent_no_network")
         }
         return .result(dialog: IntentDialog(stringLiteral: text))
     }
@@ -236,8 +236,8 @@ struct FolderSyncShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: BackUpPhotosIntent(),
-            phrases: ["用 \(.applicationName) 備份相片", "\(.applicationName) 備份相片"],
-            shortTitle: "備份相片",
+            phrases: ["Back up photos with \(.applicationName)", "\(.applicationName) back up photos"],
+            shortTitle: "intent_title",
             systemImageName: "photo.on.rectangle.angled")
     }
 }

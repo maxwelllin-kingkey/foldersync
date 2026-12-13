@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/tr.json: change that, not this. */
+"Back up photos with ${applicationName}" = "${applicationName} ile fotoğrafları yedekle";
+"${applicationName} back up photos" = "${applicationName} fotoğrafları yedekle";

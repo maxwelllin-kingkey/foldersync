@@ -198,7 +198,8 @@ func RoomFolders() string {
 	if err != nil {
 		return "[]"
 	}
-	folders := r.Config().Folders
+	config := r.Config()
+	folders, inbox := config.Folders, inboxID(config.DeviceID)
 	var list []engine.RoomFolder
 	if sync := r.Sync(); sync != nil {
 		list = sync.RoomFolders()
@@ -211,6 +212,9 @@ func RoomFolders() string {
 	}
 	out := make([]roomFolderView, 0, len(list))
 	for _, item := range list {
+		if item.ID == inbox {
+			continue // the phone's own (shown with the files it keeps)
+		}
 		view := roomFolderView{RoomFolder: item}
 		if folder, held := heldFolder(folders, item.ID); held {
 			view.Path = folder.Path
@@ -348,7 +352,7 @@ func Choose(folderID, path string, dir, on bool) error {
 	defer choosing.Unlock()
 	sync := r.Sync()
 	if sync == nil {
-		return errors.New("要先連上房間才能選擇檔案")
+		return errors.New(text("go_not_in_room"))
 	}
 	var name string
 	for _, item := range sync.RoomFolders() {
@@ -357,7 +361,7 @@ func Choose(folderID, path string, dir, on bool) error {
 		}
 	}
 	if name == "" {
-		return errors.New("找不到這個資料夾；請確認有電腦在線上")
+		return errors.New(text("go_folder_gone"))
 	}
 	entries, ready := sync.Browse(folderID)
 	config := r.Config()
@@ -398,7 +402,7 @@ func Choose(folderID, path string, dir, on bool) error {
 			above = chosen.ancestor(key)
 		}
 		if above != "" && !ready {
-			return errors.New("還在讀取電腦上的檔案清單，請稍候再試")
+			return errors.New(text("go_list_loading"))
 		}
 		for chosenPath := range chosen {
 			if chosenPath == key || (key == "" || dir) && strings.HasPrefix(chosenPath, key) {

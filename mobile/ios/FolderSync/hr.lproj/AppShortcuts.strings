@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/hr.json: change that, not this. */
+"Back up photos with ${applicationName}" = "Kopiraj fotografije pomoću ${applicationName}";
+"${applicationName} back up photos" = "${applicationName} kopiraj fotografije";

@@ -188,15 +188,13 @@ func Join(entered string) error {
 	code := roomFromEntered(entered)
 	if !app.ValidRoom(code) {
 		if strings.Contains(entered, "/foldersync/s/") {
-			return errors.New("這是分享連結，不是房間；請輸入電腦上 FolderSync 顯示的房間代碼")
+			return errors.New(text("go_share_link"))
 		}
-		return errors.New("房間代碼不正確，請確認每個字元都輸入正確")
+		return errors.New(text("go_room_invalid"))
 	}
 	return r.Change(func(c *app.Config) error {
-		photos := sendFolders(c.Folders)
-		c.SwitchRoom(code)
-		// The photos are this phone's, not a room's: they follow it.
-		c.Folders = append(withoutSendFolders(c.Folders), photos...)
+		// The photos and the inbox are this phone's, not a room's: they follow it.
+		switchRoom(c, code)
 		return nil
 	})
 }
@@ -285,9 +283,7 @@ func Leave() error {
 		return err
 	}
 	return r.Change(func(c *app.Config) error {
-		photos := sendFolders(c.Folders)
-		c.SwitchRoom("")
-		c.Folders = append(withoutSendFolders(c.Folders), photos...)
+		switchRoom(c, "")
 		return nil
 	})
 }
@@ -300,7 +296,7 @@ func SetDeviceName(name string) error {
 	}
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > 32 {
-		return errors.New("裝置名稱是 1–32 個字")
+		return errors.New(text("go_device_name"))
 	}
 	if r.Config().DeviceName == name {
 		return nil

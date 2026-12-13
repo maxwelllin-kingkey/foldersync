@@ -54,11 +54,10 @@ object Network {
   /** On a network, but one not to use (mobile data not allowed, or the day's limit reached). */
   fun held(context: Context): Boolean = connected(context) && !allowed(context)
 
-  private const val HELD = "現在用的是行動數據，連上 Wi-Fi 才會連到電腦"
   /** On the home screen, where the mobile-data switch is further down. */
-  const val HELD_HERE = "$HELD（或在下方允許使用行動數據）。"
+  val HELD_HERE: String get() = t(R.string.held_home)
   /** On other screens: the switch is on the home screen. */
-  const val HELD_TEXT = "$HELD（或在首頁允許使用行動數據）。"
+  val HELD_TEXT: String get() = t(R.string.held_other)
 
   fun connected(context: Context): Boolean {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -119,13 +118,13 @@ object Photos {
       // Only the picked ones: their copies, as a folder of their own.
       val name = Core.state().device.ifEmpty { Core.deviceName(context) }
       val picked = Picked.folder(context).also { it.mkdirs() }
-      folders.put(JSONObject().put("name", "$name 選取的相片").put("path", picked.path).put("key", "picked"))
+      folders.put(JSONObject().put("name", t(R.string.folder_picked, name)).put("path", picked.path).put("key", "picked"))
     } else if (ready(context)) {
       val name = Core.state().device.ifEmpty { Core.deviceName(context) }
-      val wanted = mutableListOf(Environment.DIRECTORY_DCIM to "$name 相機")
+      val wanted = mutableListOf(Environment.DIRECTORY_DCIM to t(R.string.folder_camera, name))
       if (Prefs.others(context)) {
-        wanted += Environment.DIRECTORY_PICTURES to "$name 圖片"
-        wanted += Environment.DIRECTORY_MOVIES to "$name 影片"
+        wanted += Environment.DIRECTORY_PICTURES to t(R.string.folder_pictures, name)
+        wanted += Environment.DIRECTORY_MOVIES to t(R.string.folder_movies, name)
       }
       for ((directory, label) in wanted) {
         val path = Environment.getExternalStoragePublicDirectory(directory)

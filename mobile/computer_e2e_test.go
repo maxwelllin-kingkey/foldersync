@@ -31,7 +31,8 @@ import (
 // FOLDERSYNC_PHONE_SHARE=path shares that folder (named after it) with the
 // room, for trying the phone's choice of files to keep; and
 // FOLDERSYNC_PHONE_LINGER=seconds stays that long once the files expected
-// have arrived (for the phone to choose some).
+// have arrived (for the phone to choose some); FOLDERSYNC_PHONE_DEBUG=1 logs
+// the connection states too.
 //
 //	FOLDERSYNC_PHONE_DIR=… FOLDERSYNC_PHONE_ROOM_FILE=… go test ./mobile -run TestComputerForPhone -v -timeout 60m
 func TestComputerForPhone(t *testing.T) {
@@ -82,7 +83,11 @@ func TestComputerForPhone(t *testing.T) {
 		_ = os.WriteFile(file, []byte(config.Room), 0o600)
 	}
 	t.Logf("room %s, received into %s", config.Room, received)
-	runner, err := app.NewRunner(data, nil, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	level := slog.LevelInfo
+	if os.Getenv("FOLDERSYNC_PHONE_DEBUG") != "" {
+		level = slog.LevelDebug // connection states, for a connection that does not come up
+	}
+	runner, err := app.NewRunner(data, nil, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -97,9 +97,9 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
         }
     }
 
-    /// What the sync is told to back up: the staging folder, as "<phone> 相片".
+    /// What the sync is told to back up: the staging folder, as "<phone> Photos" in the phone's language.
     func folderJSON(device: String) -> String {
-        let name = (device.isEmpty ? Core.deviceName : device) + " 相片"
+        let name = L("folder_photos", device.isEmpty ? Core.deviceName : device)
         let folders: [[String: String]] = [["name": name, "path": staging.path, "key": "photos"]]
         guard let data = try? JSONSerialization.data(withJSONObject: folders) else { return "[]" }
         return String(data: data, encoding: .utf8) ?? "[]"

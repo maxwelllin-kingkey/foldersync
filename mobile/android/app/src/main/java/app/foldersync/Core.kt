@@ -37,6 +37,8 @@ object Core {
     if (opened) return
     synchronized(this) {
       if (opened) return
+      // The sync's own messages in the language the app shows.
+      Foldersync.setLanguage(context.resources.configuration.locales.toLanguageTags())
       Foldersync.open(File(context.filesDir, "foldersync").path, deviceName(context), BuildConfig.VERSION_NAME)
       // The files kept of the room's folders (the app's document provider shows them in Files).
       Foldersync.setFilesRoot(filesRoot(context).path)

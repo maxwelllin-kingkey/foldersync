@@ -5,6 +5,7 @@ import android.app.Application
 class FolderSyncApp : Application() {
   override fun onCreate() {
     super.onCreate()
+    Strings.context = this
     // A crash of the app's own code is kept and sent at the next start, as
     // the sync's own are (unless error reports are turned off).
     val previous = Thread.getDefaultUncaughtExceptionHandler()

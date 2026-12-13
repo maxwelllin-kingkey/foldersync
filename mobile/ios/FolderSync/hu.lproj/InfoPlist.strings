@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/hu.json: change that, not this. */
+"NSCameraUsageDescription" = "Olvasd be egy szoba QR-kódját számítógépen vagy weboldalon a belépéshez (a képet a telefon olvassa be, és sehová nem küldi).";
+"NSPhotoLibraryUsageDescription" = "A FolderSync a saját számítógépedre menti a fotóidat és videóidat.";

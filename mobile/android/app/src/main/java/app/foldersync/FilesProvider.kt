@@ -42,7 +42,7 @@ class FilesProvider : DocumentsProvider() {
       newRow().add(Root.COLUMN_ROOT_ID, ROOT_ID)
         .add(Root.COLUMN_DOCUMENT_ID, ROOT_ID)
         .add(Root.COLUMN_TITLE, "FolderSync")
-        .add(Root.COLUMN_SUMMARY, "和電腦同步的檔案")
+        .add(Root.COLUMN_SUMMARY, context!!.getString(R.string.files_provider_summary))
         .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
         .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY)
         .add(Root.COLUMN_AVAILABLE_BYTES, root.usableSpace)

@@ -113,6 +113,10 @@ func (r *Runner) startRoomLocked() {
 	if config.SendOnly {
 		acceptRoot = ""
 	}
+	// File Explorer shows the folders kept there as one entry.
+	if shell, ok := r.shell.(receivedShell); ok {
+		shell.SetReceived(acceptRoot)
+	}
 	sync, err := engine.New(engine.Config{
 		DeviceID: config.DeviceID, DeviceName: config.DeviceName,
 		StateDir: filepath.Join(r.dir, "state"), Folders: config.Folders, AcceptRoot: acceptRoot,

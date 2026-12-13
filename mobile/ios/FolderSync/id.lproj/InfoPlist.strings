@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/id.json: change that, not this. */
+"NSCameraUsageDescription" = "Pindai kode QR ruang di komputer atau halaman web untuk bergabung (gambar dibaca di ponsel dan tidak pernah dikirim).";
+"NSPhotoLibraryUsageDescription" = "FolderSync mencadangkan foto dan video Anda ke komputer Anda sendiri.";

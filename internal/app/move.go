@@ -133,6 +133,7 @@ func (r *Runner) SetAcceptRoot(target string, move bool, forget func(engine.Fold
 			return err
 		}
 		r.stopLocked()
+		r.releaseReceived()
 		r.config = next
 		r.moving = nil
 		if r.started {
@@ -142,9 +143,23 @@ func (r *Runner) SetAcceptRoot(target string, move bool, forget func(engine.Fold
 	}
 	r.moving = &MoveState{To: target, Total: len(received), Active: true}
 	r.stopLocked()
+	r.releaseReceived() // the folders leave File Explorer's entry before they move
 	r.mu.Unlock()
 	go r.moveReceived(old, target, received, forget)
 	return nil
+}
+
+// receivedShell is a Shell that shows the received folders as one entry
+// (internal/explorer on Windows).
+type receivedShell interface {
+	SetReceived(root string)
+	ReleaseReceived()
+}
+
+func (r *Runner) releaseReceived() {
+	if shell, ok := r.shell.(receivedShell); ok {
+		shell.ReleaseReceived()
+	}
 }
 
 func (r *Runner) moveReceived(old, target string, received []engine.FolderConfig, forget func(engine.FolderConfig)) {

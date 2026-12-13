@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/ja.json: change that, not this. */
+"Back up photos with ${applicationName}" = "${applicationName} で写真をバックアップ";
+"${applicationName} back up photos" = "${applicationName} 写真をバックアップ";

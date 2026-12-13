@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/zh-Hant.json: change that, not this. */
+"NSCameraUsageDescription" = "掃描電腦或網頁上的房間 QR code 來加入房間（畫面只在手機上辨識，不會傳出去）。";
+"NSPhotoLibraryUsageDescription" = "FolderSync 會把你的相片和影片備份到你自己的電腦。";

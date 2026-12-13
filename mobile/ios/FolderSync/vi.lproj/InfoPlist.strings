@@ -1,0 +1,3 @@
+/* Made by strings/generate.py from strings/vi.json: change that, not this. */
+"NSCameraUsageDescription" = "Quét mã QR của phòng trên máy tính hoặc trang web để vào phòng (hình ảnh được nhận dạng trên điện thoại và không bao giờ gửi đi).";
+"NSPhotoLibraryUsageDescription" = "FolderSync sao lưu ảnh và video của bạn vào chính máy tính của bạn.";

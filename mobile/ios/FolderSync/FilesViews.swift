@@ -10,7 +10,7 @@ struct FilesSection: View {
     var body: some View {
         Section {
             if state.kept.isEmpty {
-                Text("選擇電腦資料夾裡的檔案或資料夾放在 iPhone 上，兩邊的修改都會同步。")
+                Text(L("files_intro"))
             }
             ForEach(state.kept) { folder in
                 NavigationLink {
@@ -19,20 +19,18 @@ struct FilesSection: View {
                     VStack(alignment: .leading) {
                         Label(folder.name, systemImage: "folder")
                         let busy = folder.pending + folder.incoming
-                        Text("\(folder.files) 個檔案" + (busy > 0 ? "・同步中 \(busy) 個" : ""))
+                        Text(busy > 0 ? L("files_syncing", folder.files, busy) : L("files_count", folder.files))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityIdentifier("kept-\(folder.name)")
             }
-            NavigationLink("選擇要同步的檔案") { RoomFoldersView(connected: !state.connected.isEmpty) }
+            NavigationLink(L("choose_files")) { RoomFoldersView(connected: !state.connected.isEmpty) }
                 .accessibilityIdentifier("choose-files")
         } header: {
-            Text("和電腦同步的檔案")
+            Text(L("files_section"))
         } footer: {
-            if !state.kept.isEmpty {
-                Text("也可以在「檔案」App 的「我的 iPhone」>「FolderSync」開啟、編輯這些檔案。")
-            }
+            Text((state.kept.isEmpty ? "" : L("files_app_note_ios") + "\n\n") + L("inbox_note", L("inbox_name")))
         }
     }
 }
@@ -47,9 +45,9 @@ struct RoomFoldersView: View {
             Section {
                 if let folders {
                     if folders.isEmpty {
-                        Text(connected ? "房間裡的電腦還沒有同步任何資料夾。"
-                            : NetworkWatch.shared.held ? NetworkWatch.heldText + "（或在首頁允許使用行動數據）。"
-                            : "目前沒有電腦在線上。電腦開著 FolderSync 時才看得到它的資料夾。")
+                        Text(connected ? L("no_room_folders")
+                            : NetworkWatch.shared.held ? L("held_other")
+                            : L("no_computer_folders"))
                     }
                     ForEach(folders) { folder in
                         NavigationLink {
@@ -57,8 +55,8 @@ struct RoomFoldersView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Label(folder.name, systemImage: "folder")
-                                Text((folder.whole ? "整個資料夾都在 iPhone 上" : folder.held ? "已選 \(folder.chosen) 項" : "未選擇")
-                                    + (folder.devices.isEmpty ? "・電腦不在線上" : "・在 " + folder.devices.joined(separator: "、")))
+                                Text((folder.whole ? L("folder_whole") : folder.held ? L("folder_chosen", folder.chosen) : L("folder_none"))
+                                    + (folder.devices.isEmpty ? L("folder_offline") : L("folder_on", folder.devices.joined(separator: L("list_separator")))))
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                         }
@@ -68,10 +66,10 @@ struct RoomFoldersView: View {
                     ProgressView()
                 }
             } footer: {
-                Text("點資料夾查看裡面的檔案，勾選的檔案和資料夾會下載到 iPhone，之後兩邊的修改、新增和刪除都會同步。")
+                Text(L("choose_intro"))
             }
         }
-        .navigationTitle("選擇要同步的檔案")
+        .navigationTitle(L("choose_files"))
         .task {
             while !Task.isCancelled {
                 folders = await Core.run { Core.roomFolders() }
@@ -94,18 +92,18 @@ struct ChooseView: View {
         List {
             if let view {
                 if !view.online {
-                    Text("沒有存放這個資料夾的電腦在線上。").foregroundStyle(.red)
+                    Text(L("browse_offline")).foregroundStyle(.red)
                 } else if !view.ready {
-                    Label("正在讀取電腦上的檔案清單…", systemImage: "hourglass")
+                    Label(L("browse_reading"), systemImage: "hourglass")
                 }
                 if let error { Text(error).foregroundStyle(.red) }
                 if dir.isEmpty {
                     Button { choose("", dir: true, on: !view.whole) } label: {
-                        Label("整個資料夾", systemImage: view.whole ? "checkmark.square.fill" : "square")
+                        Label(L("whole_folder"), systemImage: view.whole ? "checkmark.square.fill" : "square")
                     }
                     .accessibilityIdentifier("whole")
                 }
-                if view.ready && view.items.isEmpty { Text("這裡沒有檔案。") }
+                if view.ready && view.items.isEmpty { Text(L("empty_here")) }
                 ForEach(view.items) { item in
                     HStack {
                         Button { choose(item.path, dir: item.dir, on: item.chosen != "all") } label: {
@@ -113,7 +111,7 @@ struct ChooseView: View {
                                 .imageScale(.large)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel((item.chosen == "all" ? "不放在 iPhone 上：" : "放在 iPhone 上：") + item.name)
+                        .accessibilityLabel(L(item.chosen == "all" ? "not_on_phone" : "keep_on_phone", item.name))
                         .accessibilityIdentifier("check-\(item.name)")
                         if item.dir {
                             NavigationLink {
@@ -142,8 +140,8 @@ struct ChooseView: View {
     private func row(_ item: BrowseItem) -> some View {
         VStack(alignment: .leading) {
             Label(item.name, systemImage: item.dir ? "folder" : "doc")
-            Text(item.dir ? "\(item.files) 個檔案・\(size(item.size))"
-                : size(item.size) + (item.here ? "・已在 iPhone 上" : item.chosen == "all" ? "・下載中" : ""))
+            Text(item.dir ? L("dir_summary", item.files, size(item.size))
+                : size(item.size) + (item.here ? L("file_here") : item.chosen == "all" ? L("file_downloading") : ""))
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -158,19 +156,14 @@ struct ChooseView: View {
 
 func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
 
-/// When a file was changed, in Chinese whatever the phone's language: 今天 14:05, 12月3日 14:05, 2025年12月3日.
+/// When a file was changed, in the phone's language: today's time, else the date (and the time, this year).
 func modified(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "zh_Hant_TW")
     let calendar = Calendar.current
     if calendar.isDateInToday(date) {
-        formatter.dateFormat = "'今天' HH:mm"
-    } else if calendar.component(.year, from: date) == calendar.component(.year, from: Date()) {
-        formatter.dateFormat = "M月d日 HH:mm"
-    } else {
-        formatter.dateFormat = "yyyy年M月d日"
+        return L("today_at", date.formatted(date: .omitted, time: .shortened))
     }
-    return formatter.string(from: date)
+    let thisYear = calendar.isDate(date, equalTo: Date(), toGranularity: .year)
+    return date.formatted(date: .abbreviated, time: thisYear ? .shortened : .omitted)
 }
 
 /// The phone's copy of a kept folder, as a file manager: open (Quick Look),
@@ -190,7 +183,7 @@ struct LocalFolderView: View {
 
     var body: some View {
         List {
-            if entries.isEmpty { Text("這裡沒有檔案。") }
+            if entries.isEmpty { Text(L("empty_here")) }
             ForEach(entries, id: \.self) { item in
                 let isDir = item.hasDirectoryPath || (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
                 Group {
@@ -206,16 +199,16 @@ struct LocalFolderView: View {
                 .accessibilityIdentifier("file-\(item.lastPathComponent)")
                 .contextMenu { menu(item, dir: isDir) }
                 .swipeActions {
-                    Button("刪除", role: .destructive) { deleting = item }
-                    Button("重新命名") { newName = item.lastPathComponent; renaming = item }
+                    Button(L("delete"), role: .destructive) { deleting = item }
+                    Button(L("rename")) { newName = item.lastPathComponent; renaming = item }
                 }
             }
         }
         .navigationTitle(title)
         .toolbar {
             Menu {
-                Button { importing = true } label: { Label("加入檔案", systemImage: "doc.badge.plus") }
-                Button { newName = ""; making = true } label: { Label("新增資料夾", systemImage: "folder.badge.plus") }
+                Button { importing = true } label: { Label(L("add_files"), systemImage: "doc.badge.plus") }
+                Button { newName = ""; making = true } label: { Label(L("new_folder"), systemImage: "folder.badge.plus") }
             } label: { Image(systemName: "plus") }
                 .accessibilityIdentifier("add")
         }
@@ -223,23 +216,23 @@ struct LocalFolderView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case let .success(urls) = result { add(urls) }
         }
-        .alert("重新命名", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("名稱", text: $newName)
-            Button("確定") { if let item = renaming { rename(item) } }
-            Button("取消", role: .cancel) {}
+        .alert(L("rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(L("name"), text: $newName)
+            Button(L("confirm")) { if let item = renaming { rename(item) } }
+            Button(L("cancel"), role: .cancel) {}
         }
-        .alert("新增資料夾", isPresented: $making) {
-            TextField("名稱", text: $newName)
-            Button("確定") { makeFolder() }
-            Button("取消", role: .cancel) {}
+        .alert(L("new_folder"), isPresented: $making) {
+            TextField(L("name"), text: $newName)
+            Button(L("confirm")) { makeFolder() }
+            Button(L("cancel"), role: .cancel) {}
         }
-        .confirmationDialog("刪除「\(deleting?.lastPathComponent ?? "")」？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("刪除", role: .destructive) { if let item = deleting { remove(item) } }
+        .confirmationDialog(L("delete_title", deleting?.lastPathComponent ?? ""), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button(L("delete"), role: .destructive) { if let item = deleting { remove(item) } }
         } message: {
-            Text("電腦上的這個項目也會一起刪除（電腦上的 FolderSync 會先移到它的垃圾桶資料夾）。")
+            Text(L("delete_body"))
         }
-        .alert("無法完成", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("好", role: .cancel) {}
+        .alert(L("cannot_finish"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button(L("ok"), role: .cancel) {}
         } message: { Text(problem ?? "") }
         .task {
             while !Task.isCancelled {
@@ -251,11 +244,11 @@ struct LocalFolderView: View {
 
     @ViewBuilder private func menu(_ item: URL, dir: Bool) -> some View {
         if !dir {
-            Button { preview = item } label: { Label("開啟", systemImage: "eye") }
-            ShareLink(item: item) { Label("分享", systemImage: "square.and.arrow.up") }
+            Button { preview = item } label: { Label(L("open"), systemImage: "eye") }
+            ShareLink(item: item) { Label(L("share"), systemImage: "square.and.arrow.up") }
         }
-        Button { newName = item.lastPathComponent; renaming = item } label: { Label("重新命名", systemImage: "pencil") }
-        Button(role: .destructive) { deleting = item } label: { Label("刪除", systemImage: "trash") }
+        Button { newName = item.lastPathComponent; renaming = item } label: { Label(L("rename"), systemImage: "pencil") }
+        Button(role: .destructive) { deleting = item } label: { Label(L("delete"), systemImage: "trash") }
     }
 
     private func row(_ item: URL, dir: Bool) -> some View {
@@ -288,18 +281,18 @@ struct LocalFolderView: View {
     private func rename(_ item: URL) {
         let name = newName
         renaming = nil
-        guard valid(name) else { problem = "名稱不能是空的，也不能有 / \\ : * ? \" < > | 或以 . 開頭。"; return }
+        guard valid(name) else { problem = L("name_invalid"); return }
         let target = item.deletingLastPathComponent().appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: target.path) { problem = "已經有這個名稱。"; return }
+        if FileManager.default.fileExists(atPath: target.path) { problem = L("name_taken"); return }
         do { try FileManager.default.moveItem(at: item, to: target) } catch { problem = error.localizedDescription }
         reload()
     }
 
     private func makeFolder() {
         let name = newName
-        guard valid(name) else { problem = "名稱不能是空的，也不能有 / \\ : * ? \" < > | 或以 . 開頭。"; return }
+        guard valid(name) else { problem = L("name_invalid"); return }
         let target = url.appendingPathComponent(name, isDirectory: true)
-        if FileManager.default.fileExists(atPath: target.path) { problem = "已經有這個名稱。"; return }
+        if FileManager.default.fileExists(atPath: target.path) { problem = L("name_taken"); return }
         do { try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false) } catch { problem = error.localizedDescription }
         reload()
     }
