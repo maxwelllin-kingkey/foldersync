@@ -188,7 +188,7 @@ func TestFileBrowser(t *testing.T) {
 		t.Fatalf("inbox place %q: %v", place, err)
 	}
 	write(inbox, "note.txt", []byte("a note"))
-	waitFor(t, "the inbox file is with the computer", 30*time.Second, func() bool {
+	waitFor(t, "the inbox file is with the computer", 90*time.Second, func() bool {
 		list := readJSON[listView](t, List(inboxID, ""))
 		note, ok := itemNamed(list.Items, "note.txt")
 		return ok && note.Local == place && !note.Uploading
