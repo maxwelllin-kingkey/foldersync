@@ -638,9 +638,22 @@ func newOnPhone(root string, chosen selection) []string {
 // gone (deleted in the Files app): the phone no longer keeps them, and the
 // computers keep every file (the engine never takes a missing folder's files
 // as deleted).
+//
+// Before that, folders the app's own: on iOS an app's folder moves when the
+// app is updated, so they are looked for where the app is now. A photo
+// folder that cannot be made again is set aside too (the app sets it again
+// when photos are backed up): one missing folder would keep everything else
+// from syncing.
 func forgetMissing(r *app.Runner, data string) {
+	followApp(r, data)
 	var gone []string
 	for _, folder := range r.Config().Folders {
+		if folder.Access == engine.AccessSend {
+			if os.MkdirAll(folder.Path, 0o755) != nil {
+				gone = append(gone, folder.ID)
+			}
+			continue
+		}
 		if folder.Access != "" {
 			continue
 		}
@@ -664,6 +677,57 @@ func forgetMissing(r *app.Runner, data string) {
 	for _, id := range gone {
 		_ = os.Remove(filepath.Join(data, "state", "index-"+id+".json"))
 	}
+}
+
+// followApp moves the folders in an earlier folder of the app (iOS: the app
+// updated) to where the app is now.
+func followApp(r *app.Runner, data string) {
+	moved := func(folders []engine.FolderConfig) bool {
+		changed := false
+		for i, folder := range folders {
+			if path := withApp(folder.Path, data); path != folder.Path {
+				folders[i].Path, changed = path, true
+			}
+		}
+		return changed
+	}
+	config := r.Config()
+	needed := moved(append([]engine.FolderConfig(nil), config.Folders...))
+	for _, list := range config.RoomFolders {
+		needed = needed || moved(append([]engine.FolderConfig(nil), list...))
+	}
+	if !needed {
+		return
+	}
+	_ = r.Change(func(c *app.Config) error {
+		moved(c.Folders)
+		for _, list := range c.RoomFolders {
+			moved(list)
+		}
+		return nil
+	})
+}
+
+// The part of an iOS app's paths that changes when the app is updated.
+const appContainer = "/Containers/Data/Application/"
+
+// withApp is path in the app's folder of now, data being in it; path itself
+// if it is not in one of the app's folders.
+func withApp(path, data string) string {
+	i, j := strings.Index(path, appContainer), strings.Index(data, appContainer)
+	if i < 0 || j < 0 {
+		return path
+	}
+	rest := path[i+len(appContainer):]
+	k := strings.IndexByte(rest, '/')
+	if k < 0 {
+		return path
+	}
+	now := data[j+len(appContainer):]
+	if m := strings.IndexByte(now, '/'); m >= 0 {
+		now = now[:m]
+	}
+	return data[:j+len(appContainer)] + now + rest[k:]
 }
 
 func contains(list []string, value string) bool {

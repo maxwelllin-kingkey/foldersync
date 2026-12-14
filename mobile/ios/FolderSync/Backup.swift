@@ -35,7 +35,10 @@ enum Backup {
         return await Core.run {
             let state = Core.state()
             guard !state.room.isEmpty else { return false }
-            if photos { _ = Core.setPhotoFolders(PhotoBackup.shared.folderJSON(device: state.device)) }
+            // The photo folder set as it is now, or none: one left from before
+            // (photos no longer backed up, or the app's folder moved in an
+            // update) is not synced.
+            _ = Core.setPhotoFolders(photos ? PhotoBackup.shared.folderJSON(device: state.device) : "[]")
             Core.acquire()
             return true
         }
