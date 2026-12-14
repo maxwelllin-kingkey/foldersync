@@ -157,7 +157,7 @@
   "shortcut_1": "Copiar fotos con ${applicationName}",
   "shortcut_2": "${applicationName} copiar fotos",
   "add": "Añadir",
-  "add_photos": "Fotos o videos",
+  "add_photos": "Seleccionar fotos",
   "add_files_choice": "Archivos",
   "added": "Añadido. Va camino de tu ordenador.",
   "added_later": "Añadido. Se enviará cuando el ordenador esté encendido.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Usar datos móviles",
   "go_file_gone": "Este archivo ya no está.",
   "go_computer_off": "El ordenador está apagado. Ábrelo cuando esté encendido.",
-  "go_cannot_delete": "Solo se pueden eliminar archivos de este teléfono."
+  "go_cannot_delete": "Solo se pueden eliminar archivos de este teléfono.",
+  "sync_all_photos": "Sincronizar todas las fotos",
+  "stop_all_photos": "Dejar de sincronizar todas las fotos",
+  "stop_all_photos_body": "Las fotos que ya están en el ordenador se quedan allí.",
+  "connect_other": "Conectar a otra sala",
+  "qr_from_photos": "Elegir un código QR de Fotos",
+  "qr_not_found": "No se encontró ningún código QR de sala en esta imagen.",
+  "photos_syncing": "Todas las fotos se sincronizarán con el ordenador, también las nuevas.",
+  "status_connecting": "Conectando…"
 }

@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network as AndroidNetwork
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import android.provider.Settings
 import android.text.format.Formatter
 import androidx.activity.ComponentActivity
@@ -159,6 +160,15 @@ class MainActivity : ComponentActivity() {
   /** Asks for the photos (and where they were taken), then applies the settings. */
   var askPhotos: () -> Unit = {}
 
+  /** "+" > sync all photos: every photo goes to the computer, new ones too. */
+  fun syncAllPhotos() {
+    Prefs.setAskedPhotos(this)
+    Prefs.setBackup(this, true)
+    if (Photos.access(this) != Photos.Access.Full) askPhotos()
+    settingsChanged()
+    Toast.makeText(this, t(R.string.photos_syncing), Toast.LENGTH_LONG).show()
+  }
+
   fun openAppSettings() =
     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 }
@@ -247,13 +257,12 @@ private fun Screen(activity: MainActivity) {
         when (page) {
           null -> HomeList(activity, state, home, newer, go)
           is Page.Folder -> FolderScreen(activity, page.folder, page.dir, go)
-          Page.Settings -> SettingsPage(activity, state, tick, go) { pages = emptyList() }
-          Page.Advanced -> AdvancedPage(state)
+          Page.Settings -> SettingsPage(activity, state, go) { pages = emptyList(); reload() }
+          Page.Advanced -> AdvancedPage(activity, state) { pages = emptyList() }
         }
       }
     }
   }
-  if (!Prefs.askedPhotos(activity)) AskPhotos(activity)
 }
 
 /** The computer's name, and whether it is on. */
@@ -264,6 +273,7 @@ private fun Heading(activity: MainActivity, state: PhoneState, home: HomeView) {
     online -> t(R.string.status_online)
     !Network.connected(activity) -> t(R.string.status_offline)
     state.held -> t(R.string.status_wifi)
+    home.connecting -> t(R.string.status_connecting)
     else -> t(R.string.status_computer_off)
   }
   Column {
@@ -303,6 +313,8 @@ private fun HomeList(activity: MainActivity, state: PhoneState, home: HomeView, 
       }
       if (Prefs.backup(activity)) item {
         val readable = Photos.access(activity) == Photos.Access.Full
+        var menu by remember { mutableStateOf(false) }
+        if (menu) PhotosMenu(activity, readable) { menu = false }
         HomeRow(
           R.drawable.ic_image, t(R.string.photos_row),
           when {
@@ -312,7 +324,7 @@ private fun HomeList(activity: MainActivity, state: PhoneState, home: HomeView, 
             else -> ""
           },
           true, Modifier.testTag("photos-status"),
-        ) { go(Page.Settings) }
+        ) { menu = true }
       }
       item { Box(Modifier.padding(48.dp)) }
     }
@@ -338,64 +350,78 @@ private fun HomeRow(icon: Int, title: String, detail: String, bright: Boolean, m
   }
 }
 
-/** Asked once: whether new photos go to the computer by themselves. */
+/** The photos row tapped: photo access, if missing, or stop syncing them. */
 @Composable
-private fun AskPhotos(activity: MainActivity) {
-  var shown by remember { mutableStateOf(true) }
-  if (!shown) return
-  val answer: (Boolean) -> Unit = { yes ->
-    Prefs.setAskedPhotos(activity)
-    shown = false
-    if (yes) {
-      Prefs.setBackup(activity, true)
-      if (Photos.access(activity) != Photos.Access.Full) activity.askPhotos()
-      activity.settingsChanged()
-    }
-  }
+private fun PhotosMenu(activity: MainActivity, readable: Boolean, close: () -> Unit) {
+  val access = Photos.access(activity)
   AlertDialog(
-    onDismissRequest = {},
-    title = { Text(t(R.string.ask_photos_title)) },
-    text = { Text(t(R.string.ask_photos_body)) },
-    confirmButton = { Button(onClick = { answer(true) }, modifier = Modifier.testTag("photos-yes")) { Text(t(R.string.ask_yes)) } },
-    dismissButton = { TextButton(onClick = { answer(false) }, modifier = Modifier.testTag("photos-no")) { Text(t(R.string.ask_no)) } },
+    onDismissRequest = close,
+    title = { Text(t(R.string.photos_row)) },
+    text = {
+      Text(
+        when (access) {
+          Photos.Access.Full -> t(R.string.stop_all_photos_body)
+          Photos.Access.Partial -> t(R.string.photos_partial)
+          Photos.Access.None -> t(R.string.photos_needed)
+        },
+      )
+    },
+    confirmButton = {
+      if (!readable) TextButton(onClick = {
+        close()
+        if (access == Photos.Access.Partial) activity.openAppSettings() else activity.askPhotos()
+      }) { Text(t(if (access == Photos.Access.Partial) R.string.open_settings else R.string.photos_allow)) }
+    },
+    dismissButton = {
+      TextButton(onClick = {
+        close()
+        Prefs.setBackup(activity, false)
+        activity.settingsChanged()
+      }, modifier = Modifier.testTag("stop-all-photos")) { Text(t(R.string.stop_all_photos), color = MaterialTheme.colorScheme.error) }
+    },
   )
 }
 
 /** Everything else, out of the way. */
 @Composable
-private fun SettingsPage(activity: MainActivity, state: PhoneState, tick: Int, go: (Page) -> Unit, left: () -> Unit) {
+private fun SettingsPage(activity: MainActivity, state: PhoneState, go: (Page) -> Unit, switched: () -> Unit) {
   val context = activity
-  var backup by remember { mutableStateOf(Prefs.backup(context)) }
-  var others by remember { mutableStateOf(Prefs.others(context)) }
   var mobileData by remember { mutableStateOf(Prefs.mobileData(context)) }
   var name by remember(state.device) { mutableStateOf(state.device) }
   var error by remember { mutableStateOf<String?>(null) }
-  var leaving by remember { mutableStateOf(false) }
-  val access = remember(tick) { Photos.access(context) }
-  val location = remember(tick) { Photos.locationGranted(context) }
+  var scanning by remember { mutableStateOf(false) }
+  var joinError by remember { mutableStateOf<String?>(null) }
   val scope = rememberCoroutineScope()
   Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Setting(t(R.string.auto_photos), backup, "backup") {
-      backup = it
-      Prefs.setBackup(context, it)
-      if (it && Photos.access(context) != Photos.Access.Full) activity.askPhotos()
-      activity.settingsChanged()
+    // The room this phone is in, and another one at a tap (its QR code, a picture of it, or its code).
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(t(R.string.room_code), Modifier.weight(1f))
+      Text(state.room, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("room"))
     }
-    if (backup) {
-      when (access) {
-        Photos.Access.None -> Notice(t(R.string.photos_needed), t(R.string.allow)) { activity.askPhotos() }
-        Photos.Access.Partial -> Notice(t(R.string.photos_partial), t(R.string.open_settings)) { activity.openAppSettings() }
-        Photos.Access.Full -> if (!location) Notice(t(R.string.location_needed), t(R.string.allow)) { activity.askPhotos() }
-      }
-      Setting(t(R.string.backup_others), others, "others") {
-        others = it
-        Prefs.setOthers(context, it)
-        activity.settingsChanged()
+    if (scanning) {
+      RoomScanner(
+        onCode = { code ->
+          scanning = false
+          scope.launch {
+            joinError = withContext(Core.serial) { Core.join(code) }
+            if (joinError == null) {
+              activity.settingsChanged()
+              switched()
+            }
+          }
+        },
+        onCancel = { scanning = false },
+        withCode = true,
+      )
+    } else {
+      OutlinedButton(onClick = { joinError = null; scanning = true }, modifier = Modifier.fillMaxWidth().testTag("connect-other")) {
+        Text(t(R.string.connect_other))
       }
     }
+    joinError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     HorizontalDivider()
     Setting(t(R.string.use_mobile_data), mobileData, "mobile-data") {
       mobileData = it
@@ -420,6 +446,22 @@ private fun SettingsPage(activity: MainActivity, state: PhoneState, tick: Int, g
       t(R.string.advanced),
       Modifier.fillMaxWidth().clickable { go(Page.Advanced) }.padding(vertical = 8.dp).testTag("advanced"),
     )
+  }
+}
+
+/** What few people need. */
+@Composable
+private fun AdvancedPage(activity: MainActivity, state: PhoneState, left: () -> Unit) {
+  var reports by remember { mutableStateOf(state.errorReports) }
+  var leaving by remember { mutableStateOf(false) }
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Setting(t(R.string.error_reports), reports, "reports") {
+      reports = it
+      Core.later { Core.setErrorReports(it) }
+    }
+    Text(t(R.string.battery_note), style = MaterialTheme.typography.bodySmall)
+    if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    Text(t(R.string.version, state.version), style = MaterialTheme.typography.bodySmall)
     HorizontalDivider()
     TextButton(onClick = { leaving = true }, modifier = Modifier.testTag("disconnect")) {
       Text(t(R.string.disconnect), color = MaterialTheme.colorScheme.error)
@@ -438,21 +480,6 @@ private fun SettingsPage(activity: MainActivity, state: PhoneState, tick: Int, g
     },
     dismissButton = { TextButton(onClick = { leaving = false }) { Text(t(R.string.cancel)) } },
   )
-}
-
-/** What few people need. */
-@Composable
-private fun AdvancedPage(state: PhoneState) {
-  var reports by remember { mutableStateOf(state.errorReports) }
-  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Setting(t(R.string.error_reports), reports, "reports") {
-      reports = it
-      Core.later { Core.setErrorReports(it) }
-    }
-    Text(t(R.string.battery_note), style = MaterialTheme.typography.bodySmall)
-    if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    Text(t(R.string.version, state.version), style = MaterialTheme.typography.bodySmall)
-  }
 }
 
 /**

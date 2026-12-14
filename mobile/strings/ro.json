@@ -157,7 +157,7 @@
   "shortcut_1": "Copiază pozele cu ${applicationName}",
   "shortcut_2": "${applicationName} copiază pozele",
   "add": "Adaugă",
-  "add_photos": "Fotografii sau videoclipuri",
+  "add_photos": "Selectează fotografii",
   "add_files_choice": "Fișiere",
   "added": "Adăugat. Pleacă spre computer.",
   "added_later": "Adăugat. Ajunge pe computer când acesta e pornit.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Folosește date mobile",
   "go_file_gone": "Acest fișier nu mai există.",
   "go_computer_off": "Computerul e oprit. Deschide fișierul când computerul e pornit.",
-  "go_cannot_delete": "Pot fi șterse doar fișierele de pe acest telefon."
+  "go_cannot_delete": "Pot fi șterse doar fișierele de pe acest telefon.",
+  "sync_all_photos": "Sincronizează toate fotografiile",
+  "stop_all_photos": "Oprește sincronizarea tuturor fotografiilor",
+  "stop_all_photos_body": "Fotografiile aflate deja pe computer rămân acolo.",
+  "connect_other": "Conectează-te la altă cameră",
+  "qr_from_photos": "Alege un cod QR din Fotografii",
+  "qr_not_found": "Nu s-a găsit niciun cod QR de cameră în această imagine.",
+  "photos_syncing": "Toate fotografiile se vor sincroniza cu computerul, inclusiv cele noi.",
+  "status_connecting": "Se conectează…"
 }

@@ -157,7 +157,7 @@
   "shortcut_1": "Säkerhetskopiera bilder med ${applicationName}",
   "shortcut_2": "${applicationName} säkerhetskopiera bilder",
   "add": "Lägg till",
-  "add_photos": "Bilder eller videor",
+  "add_photos": "Välj bilder",
   "add_files_choice": "Filer",
   "added": "Tillagt. På väg till din dator.",
   "added_later": "Tillagt. Skickas till datorn när den är på.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Använd mobildata",
   "go_file_gone": "Den här filen finns inte längre.",
   "go_computer_off": "Datorn är avstängd. Öppna filen när datorn är på.",
-  "go_cannot_delete": "Bara filer på den här telefonen kan raderas."
+  "go_cannot_delete": "Bara filer på den här telefonen kan raderas.",
+  "sync_all_photos": "Synka alla bilder",
+  "stop_all_photos": "Sluta synka alla bilder",
+  "stop_all_photos_body": "Bilder som redan finns på datorn ligger kvar där.",
+  "connect_other": "Anslut till ett annat rum",
+  "qr_from_photos": "Välj en QR-kod från Bilder",
+  "qr_not_found": "Ingen rums-QR-kod hittades i bilden.",
+  "photos_syncing": "Alla bilder synkas till datorn, även nya.",
+  "status_connecting": "Ansluter…"
 }

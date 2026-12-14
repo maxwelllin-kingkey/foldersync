@@ -157,7 +157,7 @@
   "shortcut_1": "Fotók mentése a(z) ${applicationName} alkalmazással",
   "shortcut_2": "${applicationName} fotók mentése",
   "add": "Hozzáadás",
-  "add_photos": "Fotók vagy videók",
+  "add_photos": "Fotók kiválasztása",
   "add_files_choice": "Fájlok",
   "added": "Hozzáadva. Úton a számítógépre.",
   "added_later": "Hozzáadva. Akkor megy a számítógépre, amikor az be van kapcsolva.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Mobiladat használata",
   "go_file_gone": "Ez a fájl már nincs meg.",
   "go_computer_off": "A számítógép ki van kapcsolva. Akkor nyisd meg, amikor be van kapcsolva.",
-  "go_cannot_delete": "Csak a telefonon lévő fájlok törölhetők."
+  "go_cannot_delete": "Csak a telefonon lévő fájlok törölhetők.",
+  "sync_all_photos": "Összes fotó szinkronizálása",
+  "stop_all_photos": "Összes fotó szinkronizálásának leállítása",
+  "stop_all_photos_body": "A számítógépen már meglévő fotók ott maradnak.",
+  "connect_other": "Csatlakozás másik szobához",
+  "qr_from_photos": "QR-kód választása a Fotókból",
+  "qr_not_found": "Ezen a képen nincs szoba QR-kód.",
+  "photos_syncing": "Minden fotó szinkronizálódik a számítógéppel, az újak is.",
+  "status_connecting": "Csatlakozás…"
 }

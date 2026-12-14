@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Deschide mai întâi FolderSync, intră într-o cameră și pornește copierea.</string>
   <string name="intent_no_network">Această rețea nu poate fi folosită pentru copii (doar Wi-Fi).</string>
   <string name="add">Adaugă</string>
-  <string name="add_photos">Fotografii sau videoclipuri</string>
+  <string name="add_photos">Selectează fotografii</string>
   <string name="add_files_choice">Fișiere</string>
   <string name="added">Adăugat. Pleacă spre computer.</string>
   <string name="added_later">Adăugat. Ajunge pe computer când acesta e pornit.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Se trimite pe computer…</string>
   <string name="use_mobile_data">Folosește date mobile</string>
+  <string name="sync_all_photos">Sincronizează toate fotografiile</string>
+  <string name="stop_all_photos">Oprește sincronizarea tuturor fotografiilor</string>
+  <string name="stop_all_photos_body">Fotografiile aflate deja pe computer rămân acolo.</string>
+  <string name="connect_other">Conectează-te la altă cameră</string>
+  <string name="qr_from_photos">Alege un cod QR din Fotografii</string>
+  <string name="qr_not_found">Nu s-a găsit niciun cod QR de cameră în această imagine.</string>
+  <string name="photos_syncing">Toate fotografiile se vor sincroniza cu computerul, inclusiv cele noi.</string>
+  <string name="status_connecting">Se conectează…</string>
 </resources>

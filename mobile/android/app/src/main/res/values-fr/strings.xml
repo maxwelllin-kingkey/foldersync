@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Ouvrez d\'abord FolderSync, rejoignez un salon et activez la sauvegarde.</string>
   <string name="intent_no_network">Ce réseau ne peut pas servir à la sauvegarde (Wi-Fi uniquement).</string>
   <string name="add">Ajouter</string>
-  <string name="add_photos">Photos ou vidéos</string>
+  <string name="add_photos">Choisir des photos</string>
   <string name="add_files_choice">Fichiers</string>
   <string name="added">Ajouté. En route vers votre ordinateur.</string>
   <string name="added_later">Ajouté. Il sera envoyé quand l\'ordinateur sera allumé.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">En ligne</string>
   <string name="uploading">Envoi vers l\'ordinateur…</string>
   <string name="use_mobile_data">Utiliser les données mobiles</string>
+  <string name="sync_all_photos">Synchroniser toutes les photos</string>
+  <string name="stop_all_photos">Arrêter de synchroniser toutes les photos</string>
+  <string name="stop_all_photos_body">Les photos déjà sur l\'ordinateur y restent.</string>
+  <string name="connect_other">Se connecter à un autre salon</string>
+  <string name="qr_from_photos">Choisir un code QR dans Photos</string>
+  <string name="qr_not_found">Aucun code QR de salon dans cette image.</string>
+  <string name="photos_syncing">Toutes les photos seront synchronisées avec l\'ordinateur, les nouvelles aussi.</string>
+  <string name="status_connecting">Connexion…</string>
 </resources>

@@ -149,7 +149,7 @@
   <string name="intent_not_ready">افتح FolderSync أولًا، وانضم إلى غرفة، وشغّل النسخ الاحتياطي.</string>
   <string name="intent_no_network">لا يمكن استخدام هذه الشبكة للنسخ (Wi-Fi فقط).</string>
   <string name="add">إضافة</string>
-  <string name="add_photos">صور أو فيديوهات</string>
+  <string name="add_photos">تحديد الصور</string>
   <string name="add_files_choice">ملفات</string>
   <string name="added">تمت الإضافة. في الطريق إلى حاسوبك.</string>
   <string name="added_later">تمت الإضافة. ستُرسل إلى الحاسوب عندما يكون قيد التشغيل.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">متصل</string>
   <string name="uploading">جارٍ الإرسال إلى الحاسوب…</string>
   <string name="use_mobile_data">استخدام بيانات الجوال</string>
+  <string name="sync_all_photos">مزامنة كل الصور</string>
+  <string name="stop_all_photos">إيقاف مزامنة كل الصور</string>
+  <string name="stop_all_photos_body">تبقى الصور الموجودة على الكمبيوتر هناك.</string>
+  <string name="connect_other">الاتصال بغرفة أخرى</string>
+  <string name="qr_from_photos">اختيار رمز QR من الصور</string>
+  <string name="qr_not_found">لم يُعثر على رمز QR لغرفة في هذه الصورة.</string>
+  <string name="photos_syncing">ستتم مزامنة كل الصور مع الكمبيوتر، والجديدة أيضًا.</string>
+  <string name="status_connecting">جارٍ الاتصال…</string>
 </resources>

@@ -157,7 +157,7 @@
   "shortcut_1": "Fazer backup das fotos com ${applicationName}",
   "shortcut_2": "${applicationName} fazer backup das fotos",
   "add": "Adicionar",
-  "add_photos": "Fotos ou vídeos",
+  "add_photos": "Selecionar fotos",
   "add_files_choice": "Arquivos",
   "added": "Adicionado. A caminho do seu computador.",
   "added_later": "Adicionado. Vai para o computador quando ele estiver ligado.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Usar dados móveis",
   "go_file_gone": "Este arquivo não está mais lá.",
   "go_computer_off": "O computador está desligado. Abra quando ele estiver ligado.",
-  "go_cannot_delete": "Só é possível excluir arquivos que estão neste celular."
+  "go_cannot_delete": "Só é possível excluir arquivos que estão neste celular.",
+  "sync_all_photos": "Sincronizar todas as fotos",
+  "stop_all_photos": "Parar de sincronizar todas as fotos",
+  "stop_all_photos_body": "As fotos que já estão no computador continuam lá.",
+  "connect_other": "Conectar a outra sala",
+  "qr_from_photos": "Escolher um código QR das Fotos",
+  "qr_not_found": "Nenhum código QR de sala foi encontrado nesta imagem.",
+  "photos_syncing": "Todas as fotos serão sincronizadas com o computador, inclusive as novas.",
+  "status_connecting": "Conectando…"
 }

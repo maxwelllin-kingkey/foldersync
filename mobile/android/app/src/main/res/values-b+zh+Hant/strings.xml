@@ -149,7 +149,7 @@
   <string name="intent_not_ready">請先打開 FolderSync，加入房間並開啟備份。</string>
   <string name="intent_no_network">現在的網路不能備份（只用 Wi-Fi 時）。</string>
   <string name="add">新增</string>
-  <string name="add_photos">照片或影片</string>
+  <string name="add_photos">選取照片</string>
   <string name="add_files_choice">檔案</string>
   <string name="added">已加入，正在傳到電腦。</string>
   <string name="added_later">已加入，電腦開著時就會傳過去。</string>
@@ -184,4 +184,12 @@
   <string name="status_online">在線</string>
   <string name="uploading">正在傳到電腦…</string>
   <string name="use_mobile_data">使用行動數據</string>
+  <string name="sync_all_photos">同步所有相簿</string>
+  <string name="stop_all_photos">停止同步所有相簿</string>
+  <string name="stop_all_photos_body">已經傳到電腦的照片會留在電腦上。</string>
+  <string name="connect_other">連到其他房間</string>
+  <string name="qr_from_photos">從相簿選擇 QR code</string>
+  <string name="qr_not_found">這張圖片裡找不到房間的 QR code。</string>
+  <string name="photos_syncing">所有照片都會同步到電腦，之後新增的也會。</string>
+  <string name="status_connecting">連線中…</string>
 </resources>

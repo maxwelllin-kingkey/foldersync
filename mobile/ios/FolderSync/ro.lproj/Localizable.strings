@@ -147,7 +147,7 @@
 "intent_not_ready" = "Deschide mai întâi FolderSync, intră într-o cameră și pornește copierea.";
 "intent_no_network" = "Această rețea nu poate fi folosită pentru copii (doar Wi-Fi).";
 "add" = "Adaugă";
-"add_photos" = "Fotografii sau videoclipuri";
+"add_photos" = "Selectează fotografii";
 "add_files_choice" = "Fișiere";
 "added" = "Adăugat. Pleacă spre computer.";
 "added_later" = "Adăugat. Ajunge pe computer când acesta e pornit.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Se trimite pe computer…";
 "use_mobile_data" = "Folosește date mobile";
+"sync_all_photos" = "Sincronizează toate fotografiile";
+"stop_all_photos" = "Oprește sincronizarea tuturor fotografiilor";
+"stop_all_photos_body" = "Fotografiile aflate deja pe computer rămân acolo.";
+"connect_other" = "Conectează-te la altă cameră";
+"qr_from_photos" = "Alege un cod QR din Fotografii";
+"qr_not_found" = "Nu s-a găsit niciun cod QR de cameră în această imagine.";
+"photos_syncing" = "Toate fotografiile se vor sincroniza cu computerul, inclusiv cele noi.";
+"status_connecting" = "Se conectează…";

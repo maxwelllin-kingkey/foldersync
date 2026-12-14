@@ -160,7 +160,7 @@
   "go_computer_off": "The computer is off. Open it when the computer is on.",
   "go_cannot_delete": "Only files on this phone can be deleted.",
   "add": "Add",
-  "add_photos": "Photos or videos",
+  "add_photos": "Select photos",
   "add_files_choice": "Files",
   "added": "Added. On its way to your computer.",
   "added_later": "Added. It goes to your computer when it's on.",
@@ -194,5 +194,13 @@
   "status_computer_off": "Computer is off",
   "status_online": "Online",
   "uploading": "Sending to the computer…",
-  "use_mobile_data": "Use mobile data"
+  "use_mobile_data": "Use mobile data",
+  "sync_all_photos": "Sync all photos",
+  "stop_all_photos": "Stop syncing all photos",
+  "stop_all_photos_body": "Photos already on the computer stay there.",
+  "connect_other": "Connect to another room",
+  "qr_from_photos": "Choose a QR code from Photos",
+  "qr_not_found": "No room QR code was found in this picture.",
+  "photos_syncing": "All photos will sync to the computer, new ones too.",
+  "status_connecting": "Connecting…"
 }

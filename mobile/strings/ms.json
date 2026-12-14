@@ -157,7 +157,7 @@
   "shortcut_1": "Sandarkan foto dengan ${applicationName}",
   "shortcut_2": "${applicationName} sandarkan foto",
   "add": "Tambah",
-  "add_photos": "Foto atau video",
+  "add_photos": "Pilih foto",
   "add_files_choice": "Fail",
   "added": "Ditambah. Sedang dihantar ke komputer.",
   "added_later": "Ditambah. Akan dihantar apabila komputer dihidupkan.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Guna data mudah alih",
   "go_file_gone": "Fail ini sudah tiada.",
   "go_computer_off": "Komputer dimatikan. Buka apabila komputer dihidupkan.",
-  "go_cannot_delete": "Hanya fail pada telefon ini boleh dipadam."
+  "go_cannot_delete": "Hanya fail pada telefon ini boleh dipadam.",
+  "sync_all_photos": "Segerakkan semua foto",
+  "stop_all_photos": "Berhenti menyegerakkan semua foto",
+  "stop_all_photos_body": "Foto yang sudah ada di komputer kekal di sana.",
+  "connect_other": "Sambung ke bilik lain",
+  "qr_from_photos": "Pilih kod QR daripada Foto",
+  "qr_not_found": "Tiada kod QR bilik ditemui dalam gambar ini.",
+  "photos_syncing": "Semua foto akan disegerakkan ke komputer, termasuk yang baharu.",
+  "status_connecting": "Menyambung…"
 }

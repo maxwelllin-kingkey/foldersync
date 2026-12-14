@@ -157,7 +157,7 @@
   "shortcut_1": "Back-up van foto's met ${applicationName}",
   "shortcut_2": "${applicationName} back-up van foto's",
   "add": "Toevoegen",
-  "add_photos": "Foto's of video's",
+  "add_photos": "Foto's kiezen",
   "add_files_choice": "Bestanden",
   "added": "Toegevoegd. Onderweg naar je computer.",
   "added_later": "Toegevoegd. Gaat naar je computer zodra die aan staat.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Mobiele data gebruiken",
   "go_file_gone": "Dit bestand is er niet meer.",
   "go_computer_off": "De computer staat uit. Open het als de computer aan staat.",
-  "go_cannot_delete": "Alleen bestanden op deze telefoon kunnen worden verwijderd."
+  "go_cannot_delete": "Alleen bestanden op deze telefoon kunnen worden verwijderd.",
+  "sync_all_photos": "Alle foto's synchroniseren",
+  "stop_all_photos": "Stoppen met alle foto's synchroniseren",
+  "stop_all_photos_body": "Foto's die al op de computer staan, blijven daar.",
+  "connect_other": "Verbinden met een andere ruimte",
+  "qr_from_photos": "QR-code uit Foto's kiezen",
+  "qr_not_found": "Geen QR-code van een ruimte gevonden in deze afbeelding.",
+  "photos_syncing": "Alle foto's worden met de computer gesynchroniseerd, ook nieuwe.",
+  "status_connecting": "Verbinden…"
 }

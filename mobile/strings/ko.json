@@ -157,7 +157,7 @@
   "shortcut_1": "${applicationName}(으)로 사진 백업",
   "shortcut_2": "${applicationName} 사진 백업",
   "add": "추가",
-  "add_photos": "사진 또는 동영상",
+  "add_photos": "사진 선택",
   "add_files_choice": "파일",
   "added": "추가했습니다. 컴퓨터로 보내는 중입니다.",
   "added_later": "추가했습니다. 컴퓨터가 켜지면 보내집니다.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "모바일 데이터 사용",
   "go_file_gone": "이 파일은 더 이상 없습니다.",
   "go_computer_off": "컴퓨터가 꺼져 있습니다. 컴퓨터가 켜져 있을 때 여세요.",
-  "go_cannot_delete": "이 휴대폰에 있는 파일만 삭제할 수 있습니다."
+  "go_cannot_delete": "이 휴대폰에 있는 파일만 삭제할 수 있습니다.",
+  "sync_all_photos": "모든 사진 동기화",
+  "stop_all_photos": "모든 사진 동기화 중지",
+  "stop_all_photos_body": "이미 컴퓨터로 보낸 사진은 그대로 남습니다.",
+  "connect_other": "다른 방에 연결",
+  "qr_from_photos": "사진에서 QR 코드 선택",
+  "qr_not_found": "이 이미지에서 방 QR 코드를 찾을 수 없습니다.",
+  "photos_syncing": "모든 사진이 컴퓨터와 동기화되며 새 사진도 동기화됩니다.",
+  "status_connecting": "연결 중…"
 }

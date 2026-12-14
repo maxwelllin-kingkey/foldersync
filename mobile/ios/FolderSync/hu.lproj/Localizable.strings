@@ -147,7 +147,7 @@
 "intent_not_ready" = "Előbb nyisd meg a FolderSyncet, lépj be egy szobába, és kapcsold be a mentést.";
 "intent_no_network" = "Ez a hálózat nem használható mentésre (csak Wi-Fi).";
 "add" = "Hozzáadás";
-"add_photos" = "Fotók vagy videók";
+"add_photos" = "Fotók kiválasztása";
 "add_files_choice" = "Fájlok";
 "added" = "Hozzáadva. Úton a számítógépre.";
 "added_later" = "Hozzáadva. Akkor megy a számítógépre, amikor az be van kapcsolva.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Küldés a számítógépre…";
 "use_mobile_data" = "Mobiladat használata";
+"sync_all_photos" = "Összes fotó szinkronizálása";
+"stop_all_photos" = "Összes fotó szinkronizálásának leállítása";
+"stop_all_photos_body" = "A számítógépen már meglévő fotók ott maradnak.";
+"connect_other" = "Csatlakozás másik szobához";
+"qr_from_photos" = "QR-kód választása a Fotókból";
+"qr_not_found" = "Ezen a képen nincs szoba QR-kód.";
+"photos_syncing" = "Minden fotó szinkronizálódik a számítógéppel, az újak is.";
+"status_connecting" = "Csatlakozás…";

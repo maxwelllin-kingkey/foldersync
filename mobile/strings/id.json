@@ -157,7 +157,7 @@
   "shortcut_1": "Cadangkan foto dengan ${applicationName}",
   "shortcut_2": "${applicationName} cadangkan foto",
   "add": "Tambah",
-  "add_photos": "Foto atau video",
+  "add_photos": "Pilih foto",
   "add_files_choice": "File",
   "added": "Ditambahkan. Sedang dikirim ke komputer.",
   "added_later": "Ditambahkan. Akan dikirim saat komputer menyala.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Gunakan data seluler",
   "go_file_gone": "File ini sudah tidak ada.",
   "go_computer_off": "Komputer mati. Buka saat komputer menyala.",
-  "go_cannot_delete": "Hanya file di ponsel ini yang bisa dihapus."
+  "go_cannot_delete": "Hanya file di ponsel ini yang bisa dihapus.",
+  "sync_all_photos": "Sinkronkan semua foto",
+  "stop_all_photos": "Berhenti menyinkronkan semua foto",
+  "stop_all_photos_body": "Foto yang sudah ada di komputer tetap di sana.",
+  "connect_other": "Hubungkan ke ruang lain",
+  "qr_from_photos": "Pilih kode QR dari Foto",
+  "qr_not_found": "Tidak ada kode QR ruang di gambar ini.",
+  "photos_syncing": "Semua foto akan disinkronkan ke komputer, termasuk yang baru.",
+  "status_connecting": "Menghubungkan…"
 }

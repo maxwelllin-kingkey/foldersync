@@ -147,7 +147,7 @@
 "intent_not_ready" = "Open eerst FolderSync, neem deel aan een ruimte en zet de back-up aan.";
 "intent_no_network" = "Dit netwerk kan niet voor de back-up worden gebruikt (alleen wifi).";
 "add" = "Toevoegen";
-"add_photos" = "Foto's of video's";
+"add_photos" = "Foto's kiezen";
 "add_files_choice" = "Bestanden";
 "added" = "Toegevoegd. Onderweg naar je computer.";
 "added_later" = "Toegevoegd. Gaat naar je computer zodra die aan staat.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Wordt naar de computer gestuurd…";
 "use_mobile_data" = "Mobiele data gebruiken";
+"sync_all_photos" = "Alle foto's synchroniseren";
+"stop_all_photos" = "Stoppen met alle foto's synchroniseren";
+"stop_all_photos_body" = "Foto's die al op de computer staan, blijven daar.";
+"connect_other" = "Verbinden met een andere ruimte";
+"qr_from_photos" = "QR-code uit Foto's kiezen";
+"qr_not_found" = "Geen QR-code van een ruimte gevonden in deze afbeelding.";
+"photos_syncing" = "Alle foto's worden met de computer gesynchroniseerd, ook nieuwe.";
+"status_connecting" = "Verbinden…";

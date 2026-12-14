@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Abra o FolderSync, entre em uma sala e ative o backup primeiro.</string>
   <string name="intent_no_network">Esta rede não pode ser usada para backup (só Wi-Fi).</string>
   <string name="add">Adicionar</string>
-  <string name="add_photos">Fotos ou vídeos</string>
+  <string name="add_photos">Selecionar fotos</string>
   <string name="add_files_choice">Arquivos</string>
   <string name="added">Adicionado. A caminho do seu computador.</string>
   <string name="added_later">Adicionado. Vai para o computador quando ele estiver ligado.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Enviando ao computador…</string>
   <string name="use_mobile_data">Usar dados móveis</string>
+  <string name="sync_all_photos">Sincronizar todas as fotos</string>
+  <string name="stop_all_photos">Parar de sincronizar todas as fotos</string>
+  <string name="stop_all_photos_body">As fotos que já estão no computador continuam lá.</string>
+  <string name="connect_other">Conectar a outra sala</string>
+  <string name="qr_from_photos">Escolher um código QR das Fotos</string>
+  <string name="qr_not_found">Nenhum código QR de sala foi encontrado nesta imagem.</string>
+  <string name="photos_syncing">Todas as fotos serão sincronizadas com o computador, inclusive as novas.</string>
+  <string name="status_connecting">Conectando…</string>
 </resources>

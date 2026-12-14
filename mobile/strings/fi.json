@@ -157,7 +157,7 @@
   "shortcut_1": "Varmuuskopioi kuvat sovelluksella ${applicationName}",
   "shortcut_2": "${applicationName} varmuuskopioi kuvat",
   "add": "Lisää",
-  "add_photos": "Kuvia tai videoita",
+  "add_photos": "Valitse kuvia",
   "add_files_choice": "Tiedostoja",
   "added": "Lisätty. Matkalla tietokoneelle.",
   "added_later": "Lisätty. Lähtee tietokoneelle, kun se on päällä.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Käytä mobiilidataa",
   "go_file_gone": "Tätä tiedostoa ei enää ole.",
   "go_computer_off": "Tietokone on pois päältä. Avaa tiedosto, kun tietokone on päällä.",
-  "go_cannot_delete": "Vain tämän puhelimen tiedostoja voi poistaa."
+  "go_cannot_delete": "Vain tämän puhelimen tiedostoja voi poistaa.",
+  "sync_all_photos": "Synkronoi kaikki kuvat",
+  "stop_all_photos": "Lopeta kaikkien kuvien synkronointi",
+  "stop_all_photos_body": "Tietokoneelle jo siirretyt kuvat jäävät sinne.",
+  "connect_other": "Yhdistä toiseen huoneeseen",
+  "qr_from_photos": "Valitse QR-koodi Kuvista",
+  "qr_not_found": "Kuvasta ei löytynyt huoneen QR-koodia.",
+  "photos_syncing": "Kaikki kuvat synkronoidaan tietokoneelle, myös uudet.",
+  "status_connecting": "Yhdistetään…"
 }

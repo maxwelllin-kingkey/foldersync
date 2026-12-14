@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Öppna FolderSync först, gå med i ett rum och slå på säkerhetskopiering.</string>
   <string name="intent_no_network">Det här nätverket kan inte användas för säkerhetskopiering (bara wifi).</string>
   <string name="add">Lägg till</string>
-  <string name="add_photos">Bilder eller videor</string>
+  <string name="add_photos">Välj bilder</string>
   <string name="add_files_choice">Filer</string>
   <string name="added">Tillagt. På väg till din dator.</string>
   <string name="added_later">Tillagt. Skickas till datorn när den är på.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Skickas till datorn…</string>
   <string name="use_mobile_data">Använd mobildata</string>
+  <string name="sync_all_photos">Synka alla bilder</string>
+  <string name="stop_all_photos">Sluta synka alla bilder</string>
+  <string name="stop_all_photos_body">Bilder som redan finns på datorn ligger kvar där.</string>
+  <string name="connect_other">Anslut till ett annat rum</string>
+  <string name="qr_from_photos">Välj en QR-kod från Bilder</string>
+  <string name="qr_not_found">Ingen rums-QR-kod hittades i bilden.</string>
+  <string name="photos_syncing">Alla bilder synkas till datorn, även nya.</string>
+  <string name="status_connecting">Ansluter…</string>
 </resources>

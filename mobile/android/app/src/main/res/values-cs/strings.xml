@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Nejdřív otevřete FolderSync, připojte se k místnosti a zapněte zálohování.</string>
   <string name="intent_no_network">Tuto síť nelze použít k zálohování (jen Wi-Fi).</string>
   <string name="add">Přidat</string>
-  <string name="add_photos">Fotky nebo videa</string>
+  <string name="add_photos">Vybrat fotky</string>
   <string name="add_files_choice">Soubory</string>
   <string name="added">Přidáno. Míří do vašeho počítače.</string>
   <string name="added_later">Přidáno. Odešle se do počítače, až bude zapnutý.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Odesílá se do počítače…</string>
   <string name="use_mobile_data">Používat mobilní data</string>
+  <string name="sync_all_photos">Synchronizovat všechny fotky</string>
+  <string name="stop_all_photos">Zastavit synchronizaci všech fotek</string>
+  <string name="stop_all_photos_body">Fotky, které už jsou v počítači, tam zůstanou.</string>
+  <string name="connect_other">Připojit k jiné místnosti</string>
+  <string name="qr_from_photos">Vybrat QR kód z Fotek</string>
+  <string name="qr_not_found">Na tomto obrázku nebyl nalezen QR kód místnosti.</string>
+  <string name="photos_syncing">Všechny fotky se budou synchronizovat s počítačem, i nové.</string>
+  <string name="status_connecting">Připojování…</string>
 </resources>

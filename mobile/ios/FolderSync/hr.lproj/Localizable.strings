@@ -147,7 +147,7 @@
 "intent_not_ready" = "Najprije otvorite FolderSync, uđite u sobu i uključite kopiranje.";
 "intent_no_network" = "Ova mreža ne može se koristiti za kopiranje (samo Wi-Fi).";
 "add" = "Dodaj";
-"add_photos" = "Fotografije ili videozapisi";
+"add_photos" = "Odaberi fotografije";
 "add_files_choice" = "Datoteke";
 "added" = "Dodano. Na putu prema računalu.";
 "added_later" = "Dodano. Stići će na računalo kad bude uključeno.";
@@ -182,3 +182,11 @@
 "status_online" = "Na mreži";
 "uploading" = "Šalje se na računalo…";
 "use_mobile_data" = "Koristi mobilne podatke";
+"sync_all_photos" = "Sinkroniziraj sve fotografije";
+"stop_all_photos" = "Zaustavi sinkronizaciju svih fotografija";
+"stop_all_photos_body" = "Fotografije koje su već na računalu ostaju ondje.";
+"connect_other" = "Poveži se s drugom sobom";
+"qr_from_photos" = "Odaberi QR kôd iz Fotografija";
+"qr_not_found" = "Na ovoj slici nije pronađen QR kôd sobe.";
+"photos_syncing" = "Sve fotografije sinkronizirat će se s računalom, i nove.";
+"status_connecting" = "Povezivanje…";

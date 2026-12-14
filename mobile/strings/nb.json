@@ -157,7 +157,7 @@
   "shortcut_1": "Sikkerhetskopier bilder med ${applicationName}",
   "shortcut_2": "${applicationName} sikkerhetskopier bilder",
   "add": "Legg til",
-  "add_photos": "Bilder eller videoer",
+  "add_photos": "Velg bilder",
   "add_files_choice": "Filer",
   "added": "Lagt til. På vei til datamaskinen.",
   "added_later": "Lagt til. Sendes til datamaskinen når den er på.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Bruk mobildata",
   "go_file_gone": "Denne filen finnes ikke lenger.",
   "go_computer_off": "Datamaskinen er av. Åpne filen når datamaskinen er på.",
-  "go_cannot_delete": "Bare filer på denne telefonen kan slettes."
+  "go_cannot_delete": "Bare filer på denne telefonen kan slettes.",
+  "sync_all_photos": "Synkroniser alle bilder",
+  "stop_all_photos": "Stopp synkronisering av alle bilder",
+  "stop_all_photos_body": "Bilder som allerede er på datamaskinen, blir der.",
+  "connect_other": "Koble til et annet rom",
+  "qr_from_photos": "Velg en QR-kode fra Bilder",
+  "qr_not_found": "Fant ingen rom-QR-kode i bildet.",
+  "photos_syncing": "Alle bilder synkroniseres med datamaskinen, også nye.",
+  "status_connecting": "Kobler til…"
 }

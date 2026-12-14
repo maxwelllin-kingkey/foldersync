@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Avaa ensin FolderSync, liity huoneeseen ja ota varmuuskopiointi käyttöön.</string>
   <string name="intent_no_network">Tätä verkkoa ei voi käyttää varmuuskopiointiin (vain Wi-Fi).</string>
   <string name="add">Lisää</string>
-  <string name="add_photos">Kuvia tai videoita</string>
+  <string name="add_photos">Valitse kuvia</string>
   <string name="add_files_choice">Tiedostoja</string>
   <string name="added">Lisätty. Matkalla tietokoneelle.</string>
   <string name="added_later">Lisätty. Lähtee tietokoneelle, kun se on päällä.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Verkossa</string>
   <string name="uploading">Lähetetään tietokoneelle…</string>
   <string name="use_mobile_data">Käytä mobiilidataa</string>
+  <string name="sync_all_photos">Synkronoi kaikki kuvat</string>
+  <string name="stop_all_photos">Lopeta kaikkien kuvien synkronointi</string>
+  <string name="stop_all_photos_body">Tietokoneelle jo siirretyt kuvat jäävät sinne.</string>
+  <string name="connect_other">Yhdistä toiseen huoneeseen</string>
+  <string name="qr_from_photos">Valitse QR-koodi Kuvista</string>
+  <string name="qr_not_found">Kuvasta ei löytynyt huoneen QR-koodia.</string>
+  <string name="photos_syncing">Kaikki kuvat synkronoidaan tietokoneelle, myös uudet.</string>
+  <string name="status_connecting">Yhdistetään…</string>
 </resources>

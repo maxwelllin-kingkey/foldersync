@@ -157,7 +157,7 @@
   "shortcut_1": "${applicationName} ile fotoğrafları yedekle",
   "shortcut_2": "${applicationName} fotoğrafları yedekle",
   "add": "Ekle",
-  "add_photos": "Fotoğraf veya video",
+  "add_photos": "Fotoğraf seç",
   "add_files_choice": "Dosyalar",
   "added": "Eklendi. Bilgisayarınıza gönderiliyor.",
   "added_later": "Eklendi. Bilgisayar açıkken gönderilecek.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Mobil veri kullan",
   "go_file_gone": "Bu dosya artık yok.",
   "go_computer_off": "Bilgisayar kapalı. Bilgisayar açıkken açın.",
-  "go_cannot_delete": "Yalnızca bu telefondaki dosyalar silinebilir."
+  "go_cannot_delete": "Yalnızca bu telefondaki dosyalar silinebilir.",
+  "sync_all_photos": "Tüm fotoğrafları eşzamanla",
+  "stop_all_photos": "Tüm fotoğrafları eşzamanlamayı durdur",
+  "stop_all_photos_body": "Bilgisayara zaten gönderilen fotoğraflar orada kalır.",
+  "connect_other": "Başka bir odaya bağlan",
+  "qr_from_photos": "Fotoğraflardan QR kodu seç",
+  "qr_not_found": "Bu resimde oda QR kodu bulunamadı.",
+  "photos_syncing": "Tüm fotoğraflar bilgisayarla eşzamanlanır, yeniler de.",
+  "status_connecting": "Bağlanıyor…"
 }

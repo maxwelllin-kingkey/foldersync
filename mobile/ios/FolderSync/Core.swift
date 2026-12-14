@@ -321,6 +321,8 @@ private func int64(_ value: Any?) -> Int64 { (value as? NSNumber)?.int64Value ??
 struct HomeView {
     var room = ""
     var computers: [String] = []
+    /// No computer connected yet, but one may be on its way.
+    var connecting = false
     var folders: [HomeFolder] = []
     var photosOn = false
     var photosWaiting = 0
@@ -331,6 +333,7 @@ struct HomeView {
         let object = jsonObject(json)
         room = object["room"] as? String ?? ""
         computers = object["computers"] as? [String] ?? []
+        connecting = object["connecting"] as? Bool ?? false
         folders = (object["folders"] as? [[String: Any]] ?? []).map(HomeFolder.init)
         if let photos = object["photos"] as? [String: Any] {
             photosOn = photos["on"] as? Bool ?? false

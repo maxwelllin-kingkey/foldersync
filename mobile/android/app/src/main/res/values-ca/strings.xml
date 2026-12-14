@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Obre primer FolderSync, entra a una sala i activa la còpia.</string>
   <string name="intent_no_network">Aquesta xarxa no es pot fer servir per a còpies (només Wi-Fi).</string>
   <string name="add">Afegeix</string>
-  <string name="add_photos">Fotos o vídeos</string>
+  <string name="add_photos">Selecciona fotos</string>
   <string name="add_files_choice">Fitxers</string>
   <string name="added">Afegit. De camí a l\'ordinador.</string>
   <string name="added_later">Afegit. S\'enviarà quan l\'ordinador estigui engegat.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">En línia</string>
   <string name="uploading">S\'està enviant a l\'ordinador…</string>
   <string name="use_mobile_data">Fes servir dades mòbils</string>
+  <string name="sync_all_photos">Sincronitza totes les fotos</string>
+  <string name="stop_all_photos">Deixa de sincronitzar totes les fotos</string>
+  <string name="stop_all_photos_body">Les fotos que ja són a l\'ordinador s\'hi queden.</string>
+  <string name="connect_other">Connecta\'t a una altra sala</string>
+  <string name="qr_from_photos">Tria un codi QR de Fotos</string>
+  <string name="qr_not_found">No s\'ha trobat cap codi QR de sala en aquesta imatge.</string>
+  <string name="photos_syncing">Totes les fotos se sincronitzaran amb l\'ordinador, també les noves.</string>
+  <string name="status_connecting">S\'està connectant…</string>
 </resources>

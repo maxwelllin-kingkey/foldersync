@@ -149,7 +149,7 @@
   <string name="intent_not_ready">יש לפתוח קודם את FolderSync, להצטרף לחדר ולהפעיל גיבוי.</string>
   <string name="intent_no_network">אי אפשר להשתמש ברשת הזו לגיבוי (Wi-Fi בלבד).</string>
   <string name="add">הוספה</string>
-  <string name="add_photos">תמונות או סרטונים</string>
+  <string name="add_photos">בחירת תמונות</string>
   <string name="add_files_choice">קבצים</string>
   <string name="added">נוסף. בדרך למחשב שלך.</string>
   <string name="added_later">נוסף. יישלח למחשב כשהוא יהיה דלוק.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">מחובר</string>
   <string name="uploading">נשלח למחשב…</string>
   <string name="use_mobile_data">שימוש בחבילת גלישה</string>
+  <string name="sync_all_photos">סנכרון כל התמונות</string>
+  <string name="stop_all_photos">הפסקת סנכרון כל התמונות</string>
+  <string name="stop_all_photos_body">תמונות שכבר במחשב יישארו שם.</string>
+  <string name="connect_other">התחברות לחדר אחר</string>
+  <string name="qr_from_photos">בחירת קוד QR מהתמונות</string>
+  <string name="qr_not_found">לא נמצא קוד QR של חדר בתמונה הזו.</string>
+  <string name="photos_syncing">כל התמונות יסונכרנו למחשב, גם החדשות.</string>
+  <string name="status_connecting">מתחבר…</string>
 </resources>

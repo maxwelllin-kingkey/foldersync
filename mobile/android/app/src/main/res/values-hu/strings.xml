@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Előbb nyisd meg a FolderSyncet, lépj be egy szobába, és kapcsold be a mentést.</string>
   <string name="intent_no_network">Ez a hálózat nem használható mentésre (csak Wi-Fi).</string>
   <string name="add">Hozzáadás</string>
-  <string name="add_photos">Fotók vagy videók</string>
+  <string name="add_photos">Fotók kiválasztása</string>
   <string name="add_files_choice">Fájlok</string>
   <string name="added">Hozzáadva. Úton a számítógépre.</string>
   <string name="added_later">Hozzáadva. Akkor megy a számítógépre, amikor az be van kapcsolva.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Küldés a számítógépre…</string>
   <string name="use_mobile_data">Mobiladat használata</string>
+  <string name="sync_all_photos">Összes fotó szinkronizálása</string>
+  <string name="stop_all_photos">Összes fotó szinkronizálásának leállítása</string>
+  <string name="stop_all_photos_body">A számítógépen már meglévő fotók ott maradnak.</string>
+  <string name="connect_other">Csatlakozás másik szobához</string>
+  <string name="qr_from_photos">QR-kód választása a Fotókból</string>
+  <string name="qr_not_found">Ezen a képen nincs szoba QR-kód.</string>
+  <string name="photos_syncing">Minden fotó szinkronizálódik a számítógéppel, az újak is.</string>
+  <string name="status_connecting">Csatlakozás…</string>
 </resources>

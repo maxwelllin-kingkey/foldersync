@@ -149,7 +149,7 @@
   <string name="intent_not_ready">请先打开 FolderSync，加入房间并开启备份。</string>
   <string name="intent_no_network">现在的网络不能备份（只用 Wi-Fi 时）。</string>
   <string name="add">添加</string>
-  <string name="add_photos">照片或视频</string>
+  <string name="add_photos">选取照片</string>
   <string name="add_files_choice">文件</string>
   <string name="added">已添加，正在传到电脑。</string>
   <string name="added_later">已添加，电脑开着时就会传过去。</string>
@@ -184,4 +184,12 @@
   <string name="status_online">在线</string>
   <string name="uploading">正在传到电脑…</string>
   <string name="use_mobile_data">使用移动数据</string>
+  <string name="sync_all_photos">同步所有相册</string>
+  <string name="stop_all_photos">停止同步所有相册</string>
+  <string name="stop_all_photos_body">已经传到电脑的照片会留在电脑上。</string>
+  <string name="connect_other">连接到其他房间</string>
+  <string name="qr_from_photos">从相册选择二维码</string>
+  <string name="qr_not_found">这张图片里找不到房间的二维码。</string>
+  <string name="photos_syncing">所有照片都会同步到电脑，之后新增的也会。</string>
+  <string name="status_connecting">连接中…</string>
 </resources>

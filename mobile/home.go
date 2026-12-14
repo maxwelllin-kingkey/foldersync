@@ -47,9 +47,12 @@ type homeFolder struct {
 type homeView struct {
 	Room string `json:"room"`
 	// Computers: the devices connected now, by name.
-	Computers []string     `json:"computers"`
-	Folders   []homeFolder `json:"folders"`
-	Photos    struct {
+	Computers []string `json:"computers"`
+	// Connecting: no computer connected yet, but one may be on its way (the
+	// sync is starting, joining the room, or reaching someone there).
+	Connecting bool         `json:"connecting"`
+	Folders    []homeFolder `json:"folders"`
+	Photos     struct {
 		// On: the phone's photos go to the computers by themselves.
 		On      bool `json:"on"`
 		Waiting int  `json:"waiting"`
@@ -80,6 +83,10 @@ func Home() string {
 	for _, device := range state.Sync.Devices {
 		view.Computers = append(view.Computers, device.Name)
 	}
+	mu.Lock()
+	syncing := running
+	mu.Unlock()
+	view.Connecting = len(view.Computers) == 0 && (!syncing || !state.Running || !state.Sync.InRoom || state.Sync.Others > 0)
 	if view.Room == "" {
 		data, _ := json.Marshal(view)
 		return string(data)

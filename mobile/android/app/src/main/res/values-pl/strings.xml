@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Najpierw otwórz FolderSync, dołącz do pokoju i włącz kopię.</string>
   <string name="intent_no_network">Tej sieci nie można użyć do kopii (tylko Wi-Fi).</string>
   <string name="add">Dodaj</string>
-  <string name="add_photos">Zdjęcia lub filmy</string>
+  <string name="add_photos">Wybierz zdjęcia</string>
   <string name="add_files_choice">Pliki</string>
   <string name="added">Dodano. W drodze do komputera.</string>
   <string name="added_later">Dodano. Trafi do komputera, gdy będzie włączony.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Wysyłanie do komputera…</string>
   <string name="use_mobile_data">Używaj danych komórkowych</string>
+  <string name="sync_all_photos">Synchronizuj wszystkie zdjęcia</string>
+  <string name="stop_all_photos">Zatrzymaj synchronizację wszystkich zdjęć</string>
+  <string name="stop_all_photos_body">Zdjęcia, które są już na komputerze, tam zostaną.</string>
+  <string name="connect_other">Połącz z innym pokojem</string>
+  <string name="qr_from_photos">Wybierz kod QR ze zdjęć</string>
+  <string name="qr_not_found">Na tym obrazie nie znaleziono kodu QR pokoju.</string>
+  <string name="photos_syncing">Wszystkie zdjęcia będą synchronizowane z komputerem, także nowe.</string>
+  <string name="status_connecting">Łączenie…</string>
 </resources>

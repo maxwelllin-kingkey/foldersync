@@ -147,7 +147,7 @@
 "intent_not_ready" = "Buka FolderSync dulu, gabung ke ruang, dan aktifkan pencadangan.";
 "intent_no_network" = "Jaringan ini tidak dapat dipakai untuk pencadangan (hanya Wi-Fi).";
 "add" = "Tambah";
-"add_photos" = "Foto atau video";
+"add_photos" = "Pilih foto";
 "add_files_choice" = "File";
 "added" = "Ditambahkan. Sedang dikirim ke komputer.";
 "added_later" = "Ditambahkan. Akan dikirim saat komputer menyala.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Mengirim ke komputer…";
 "use_mobile_data" = "Gunakan data seluler";
+"sync_all_photos" = "Sinkronkan semua foto";
+"stop_all_photos" = "Berhenti menyinkronkan semua foto";
+"stop_all_photos_body" = "Foto yang sudah ada di komputer tetap di sana.";
+"connect_other" = "Hubungkan ke ruang lain";
+"qr_from_photos" = "Pilih kode QR dari Foto";
+"qr_not_found" = "Tidak ada kode QR ruang di gambar ini.";
+"photos_syncing" = "Semua foto akan disinkronkan ke komputer, termasuk yang baru.";
+"status_connecting" = "Menghubungkan…";

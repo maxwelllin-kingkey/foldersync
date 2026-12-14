@@ -157,7 +157,7 @@
   "shortcut_1": "Kopia zdjęć w ${applicationName}",
   "shortcut_2": "${applicationName} kopia zdjęć",
   "add": "Dodaj",
-  "add_photos": "Zdjęcia lub filmy",
+  "add_photos": "Wybierz zdjęcia",
   "add_files_choice": "Pliki",
   "added": "Dodano. W drodze do komputera.",
   "added_later": "Dodano. Trafi do komputera, gdy będzie włączony.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Używaj danych komórkowych",
   "go_file_gone": "Tego pliku już nie ma.",
   "go_computer_off": "Komputer jest wyłączony. Otwórz plik, gdy komputer będzie włączony.",
-  "go_cannot_delete": "Można usuwać tylko pliki na tym telefonie."
+  "go_cannot_delete": "Można usuwać tylko pliki na tym telefonie.",
+  "sync_all_photos": "Synchronizuj wszystkie zdjęcia",
+  "stop_all_photos": "Zatrzymaj synchronizację wszystkich zdjęć",
+  "stop_all_photos_body": "Zdjęcia, które są już na komputerze, tam zostaną.",
+  "connect_other": "Połącz z innym pokojem",
+  "qr_from_photos": "Wybierz kod QR ze zdjęć",
+  "qr_not_found": "Na tym obrazie nie znaleziono kodu QR pokoju.",
+  "photos_syncing": "Wszystkie zdjęcia będą synchronizowane z komputerem, także nowe.",
+  "status_connecting": "Łączenie…"
 }

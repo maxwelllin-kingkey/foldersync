@@ -153,6 +153,13 @@ final class AppModel: ObservableObject {
         Backup.schedule()
     }
 
+    /// "+" > sync all photos: every photo goes to the computer, new ones too.
+    func syncAllPhotos() {
+        Prefs.askedPhotos = true
+        setBackup(true)
+        toast = L("photos_syncing")
+    }
+
     func setMobileData(_ on: Bool) {
         mobileData = on
         Prefs.mobileData = on
@@ -205,6 +212,7 @@ final class AppModel: ObservableObject {
     func join(_ code: String) async -> String? {
         let error = await Core.run { Core.join(code) }
         state = await Core.run { Core.state() }
+        if error == nil { home = await Core.run { Core.home() } }
         return error
     }
 

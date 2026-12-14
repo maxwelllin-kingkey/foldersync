@@ -157,7 +157,7 @@
   "shortcut_1": "Backup foto con ${applicationName}",
   "shortcut_2": "${applicationName} backup foto",
   "add": "Aggiungi",
-  "add_photos": "Foto o video",
+  "add_photos": "Seleziona foto",
   "add_files_choice": "File",
   "added": "Aggiunto. In arrivo sul tuo computer.",
   "added_later": "Aggiunto. Arriverà al computer quando è acceso.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Usa dati mobili",
   "go_file_gone": "Questo file non c'è più.",
   "go_computer_off": "Il computer è spento. Aprilo quando il computer è acceso.",
-  "go_cannot_delete": "Puoi eliminare solo i file su questo telefono."
+  "go_cannot_delete": "Puoi eliminare solo i file su questo telefono.",
+  "sync_all_photos": "Sincronizza tutte le foto",
+  "stop_all_photos": "Interrompi la sincronizzazione delle foto",
+  "stop_all_photos_body": "Le foto già sul computer restano lì.",
+  "connect_other": "Connetti a un'altra stanza",
+  "qr_from_photos": "Scegli un codice QR da Foto",
+  "qr_not_found": "Nessun codice QR di stanza trovato in questa immagine.",
+  "photos_syncing": "Tutte le foto verranno sincronizzate con il computer, anche quelle nuove.",
+  "status_connecting": "Connessione…"
 }

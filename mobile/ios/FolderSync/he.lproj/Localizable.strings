@@ -147,7 +147,7 @@
 "intent_not_ready" = "יש לפתוח קודם את FolderSync, להצטרף לחדר ולהפעיל גיבוי.";
 "intent_no_network" = "אי אפשר להשתמש ברשת הזו לגיבוי (Wi-Fi בלבד).";
 "add" = "הוספה";
-"add_photos" = "תמונות או סרטונים";
+"add_photos" = "בחירת תמונות";
 "add_files_choice" = "קבצים";
 "added" = "נוסף. בדרך למחשב שלך.";
 "added_later" = "נוסף. יישלח למחשב כשהוא יהיה דלוק.";
@@ -182,3 +182,11 @@
 "status_online" = "מחובר";
 "uploading" = "נשלח למחשב…";
 "use_mobile_data" = "שימוש בחבילת גלישה";
+"sync_all_photos" = "סנכרון כל התמונות";
+"stop_all_photos" = "הפסקת סנכרון כל התמונות";
+"stop_all_photos_body" = "תמונות שכבר במחשב יישארו שם.";
+"connect_other" = "התחברות לחדר אחר";
+"qr_from_photos" = "בחירת קוד QR מהתמונות";
+"qr_not_found" = "לא נמצא קוד QR של חדר בתמונה הזו.";
+"photos_syncing" = "כל התמונות יסונכרנו למחשב, גם החדשות.";
+"status_connecting" = "מתחבר…";

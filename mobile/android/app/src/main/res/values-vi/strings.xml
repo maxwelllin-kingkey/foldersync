@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Hãy mở FolderSync, vào một phòng và bật sao lưu trước.</string>
   <string name="intent_no_network">Không thể sao lưu qua mạng này (chỉ Wi-Fi).</string>
   <string name="add">Thêm</string>
-  <string name="add_photos">Ảnh hoặc video</string>
+  <string name="add_photos">Chọn ảnh</string>
   <string name="add_files_choice">Tệp</string>
   <string name="added">Đã thêm. Đang gửi tới máy tính.</string>
   <string name="added_later">Đã thêm. Sẽ gửi tới máy tính khi máy bật.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Trực tuyến</string>
   <string name="uploading">Đang gửi sang máy tính…</string>
   <string name="use_mobile_data">Dùng dữ liệu di động</string>
+  <string name="sync_all_photos">Đồng bộ tất cả ảnh</string>
+  <string name="stop_all_photos">Dừng đồng bộ tất cả ảnh</string>
+  <string name="stop_all_photos_body">Ảnh đã có trên máy tính sẽ vẫn ở đó.</string>
+  <string name="connect_other">Kết nối phòng khác</string>
+  <string name="qr_from_photos">Chọn mã QR từ Ảnh</string>
+  <string name="qr_not_found">Không tìm thấy mã QR của phòng trong ảnh này.</string>
+  <string name="photos_syncing">Tất cả ảnh sẽ được đồng bộ với máy tính, kể cả ảnh mới.</string>
+  <string name="status_connecting">Đang kết nối…</string>
 </resources>

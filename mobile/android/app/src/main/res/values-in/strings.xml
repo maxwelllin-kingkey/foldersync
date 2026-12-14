@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Buka FolderSync dulu, gabung ke ruang, dan aktifkan pencadangan.</string>
   <string name="intent_no_network">Jaringan ini tidak dapat dipakai untuk pencadangan (hanya Wi-Fi).</string>
   <string name="add">Tambah</string>
-  <string name="add_photos">Foto atau video</string>
+  <string name="add_photos">Pilih foto</string>
   <string name="add_files_choice">File</string>
   <string name="added">Ditambahkan. Sedang dikirim ke komputer.</string>
   <string name="added_later">Ditambahkan. Akan dikirim saat komputer menyala.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Mengirim ke komputer…</string>
   <string name="use_mobile_data">Gunakan data seluler</string>
+  <string name="sync_all_photos">Sinkronkan semua foto</string>
+  <string name="stop_all_photos">Berhenti menyinkronkan semua foto</string>
+  <string name="stop_all_photos_body">Foto yang sudah ada di komputer tetap di sana.</string>
+  <string name="connect_other">Hubungkan ke ruang lain</string>
+  <string name="qr_from_photos">Pilih kode QR dari Foto</string>
+  <string name="qr_not_found">Tidak ada kode QR ruang di gambar ini.</string>
+  <string name="photos_syncing">Semua foto akan disinkronkan ke komputer, termasuk yang baru.</string>
+  <string name="status_connecting">Menghubungkan…</string>
 </resources>

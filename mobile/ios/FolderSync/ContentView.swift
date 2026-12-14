@@ -174,7 +174,7 @@ private struct JoinView: View {
 private struct HomeScreen: View {
     @EnvironmentObject var model: AppModel
     @State private var settings = false
-    @State private var askPhotos = false
+    @State private var photosMenu = false
 
     var body: some View {
         NavigationStack {
@@ -192,9 +192,22 @@ private struct HomeScreen: View {
                     .accessibilityIdentifier("folder-\(folder.name)")
                 }
                 if model.backup {
-                    Button { settings = true } label: { PhotosRow() }
+                    Button { photosMenu = true } label: { PhotosRow() }
                         .foregroundStyle(.primary)
                         .accessibilityIdentifier("photos-status")
+                        .confirmationDialog(L("photos_row"), isPresented: $photosMenu, titleVisibility: .visible) {
+                            if model.authorization == .notDetermined {
+                                Button(L("photos_allow")) { model.requestPhotos() }
+                            } else if model.authorization != .authorized {
+                                Button(L("open_settings")) { openAppSettings() }
+                            }
+                            Button(L("stop_all_photos"), role: .destructive) { model.setBackup(false) }
+                                .accessibilityIdentifier("stop-all-photos")
+                        } message: {
+                            Text(model.authorization == .limited ? L("photos_partial_ios")
+                                : model.authorization == .authorized || model.authorization == .notDetermined ? L("stop_all_photos_body")
+                                : L("photos_needed_ios"))
+                        }
                 }
             }
             .navigationDestination(for: FolderPlace.self) { place in
@@ -213,13 +226,11 @@ private struct HomeScreen: View {
             .modifier(ReadableWidth())
         }
         .sheet(isPresented: $settings) { SettingsView() }
-        .sheet(isPresented: $askPhotos) {
-            AskPhotos().presentationDetents([.medium])
-        }
-        .onAppear {
-            if !Prefs.askedPhotos { askPhotos = true }
-        }
     }
+}
+
+func openAppSettings() {
+    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
 }
 
 /// The computer's name, and whether it is on.
@@ -233,6 +244,7 @@ private struct Heading: View {
         let status = online ? L("status_online")
             : !NetworkWatch.shared.connected ? L("status_offline")
             : NetworkWatch.shared.held ? L("status_wifi")
+            : model.home.connecting ? L("status_connecting")
             : L("status_computer_off")
         return VStack(spacing: 1) {
             Text(online ? computers.joined(separator: L("list_separator")) : L("my_computer"))
@@ -293,72 +305,29 @@ private struct PhotosRow: View {
     }
 }
 
-/// Asked once: whether new photos go to the computer by themselves.
-private struct AskPhotos: View {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "photo.on.rectangle.angled")
-                .font(.system(size: 48))
-                .foregroundStyle(.tint)
-            Text(L("ask_photos_title"))
-                .font(.title3.bold())
-                .multilineTextAlignment(.center)
-            Text(L("ask_photos_body"))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button {
-                Prefs.askedPhotos = true
-                model.setBackup(true)
-                _ = Backup.continueInBackground()
-                dismiss()
-            } label: {
-                Text(L("ask_yes")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .accessibilityIdentifier("photos-yes")
-            Button(L("ask_no")) {
-                Prefs.askedPhotos = true
-                dismiss()
-            }
-            .accessibilityIdentifier("photos-no")
-        }
-        .padding(28)
-        .interactiveDismissDisabled()
-    }
-}
-
 /// Everything else, out of the way.
 private struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var error: String?
-    @State private var confirmLeave = false
+    @State private var switching = false
+    @State private var joinError: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                // The room this phone is in, and another one at a tap (its QR code, a picture of it, or its code).
                 Section {
-                    Toggle(L("auto_photos"), isOn: Binding(get: { model.backup }, set: { on in
-                        model.setBackup(on)
-                        if on { _ = Backup.continueInBackground() }
-                    }))
-                    .accessibilityIdentifier("backup")
-                    if model.backup {
-                        switch model.authorization {
-                        case .notDetermined:
-                            Notice(text: L("photos_needed"), action: L("allow")) { model.requestPhotos() }
-                        case .limited:
-                            Notice(text: L("photos_partial_ios"), action: L("open_settings")) { openSettings() }
-                        case .authorized:
-                            EmptyView()
-                        default:
-                            Notice(text: L("photos_needed_ios"), action: L("open_settings")) { openSettings() }
-                        }
+                    LabeledContent(L("room_code"), value: model.state?.room ?? "")
+                        .accessibilityIdentifier("room")
+                    Button(L("connect_other")) {
+                        joinError = nil
+                        switching = true
+                    }
+                    .accessibilityIdentifier("connect-other")
+                    if let joinError {
+                        Text(joinError).foregroundStyle(.red)
                     }
                 }
                 Section {
@@ -382,18 +351,7 @@ private struct SettingsView: View {
                     }
                 }
                 Section {
-                    NavigationLink(L("advanced")) { AdvancedView() }
-                }
-                Section {
-                    Button(L("disconnect"), role: .destructive) { confirmLeave = true }
-                        .confirmationDialog(L("disconnect_confirm"), isPresented: $confirmLeave, titleVisibility: .visible) {
-                            Button(L("disconnect"), role: .destructive) {
-                                Task {
-                                    await model.leave()
-                                    dismiss()
-                                }
-                            }
-                        }
+                    NavigationLink(L("advanced")) { AdvancedView(close: { dismiss() }) }
                 }
             }
             .navigationTitle(L("settings"))
@@ -404,18 +362,24 @@ private struct SettingsView: View {
                 }
             }
             .onAppear { name = model.state?.device ?? "" }
+            .sheet(isPresented: $switching) {
+                RoomScanner { text in
+                    Task {
+                        joinError = await model.join(text)
+                        if joinError == nil { dismiss() }
+                    }
+                }
+            }
         }
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 }
 
 /// What few people need.
 private struct AdvancedView: View {
+    let close: () -> Void
     @EnvironmentObject var model: AppModel
     @State private var reports = true
+    @State private var confirmLeave = false
 
     var body: some View {
         Form {
@@ -430,6 +394,18 @@ private struct AdvancedView: View {
             }
             Section {
                 Text(L("version", model.state?.version ?? "")).foregroundStyle(.secondary)
+            }
+            Section {
+                Button(L("disconnect"), role: .destructive) { confirmLeave = true }
+                    .accessibilityIdentifier("disconnect")
+                    .confirmationDialog(L("disconnect_confirm"), isPresented: $confirmLeave, titleVisibility: .visible) {
+                        Button(L("disconnect"), role: .destructive) {
+                            Task {
+                                await model.leave()
+                                close()
+                            }
+                        }
+                    }
             }
         }
         .navigationTitle(L("advanced"))

@@ -157,7 +157,7 @@
   "shortcut_1": "Sao lưu ảnh bằng ${applicationName}",
   "shortcut_2": "${applicationName} sao lưu ảnh",
   "add": "Thêm",
-  "add_photos": "Ảnh hoặc video",
+  "add_photos": "Chọn ảnh",
   "add_files_choice": "Tệp",
   "added": "Đã thêm. Đang gửi tới máy tính.",
   "added_later": "Đã thêm. Sẽ gửi tới máy tính khi máy bật.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Dùng dữ liệu di động",
   "go_file_gone": "Tệp này không còn nữa.",
   "go_computer_off": "Máy tính đang tắt. Hãy mở khi máy tính đang bật.",
-  "go_cannot_delete": "Chỉ có thể xóa tệp trên điện thoại này."
+  "go_cannot_delete": "Chỉ có thể xóa tệp trên điện thoại này.",
+  "sync_all_photos": "Đồng bộ tất cả ảnh",
+  "stop_all_photos": "Dừng đồng bộ tất cả ảnh",
+  "stop_all_photos_body": "Ảnh đã có trên máy tính sẽ vẫn ở đó.",
+  "connect_other": "Kết nối phòng khác",
+  "qr_from_photos": "Chọn mã QR từ Ảnh",
+  "qr_not_found": "Không tìm thấy mã QR của phòng trong ảnh này.",
+  "photos_syncing": "Tất cả ảnh sẽ được đồng bộ với máy tính, kể cả ảnh mới.",
+  "status_connecting": "Đang kết nối…"
 }

@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Сначала откройте FolderSync, войдите в комнату и включите копирование.</string>
   <string name="intent_no_network">Эту сеть нельзя использовать для копирования (только Wi-Fi).</string>
   <string name="add">Добавить</string>
-  <string name="add_photos">Фото или видео</string>
+  <string name="add_photos">Выбрать фото</string>
   <string name="add_files_choice">Файлы</string>
   <string name="added">Добавлено. Отправляется на компьютер.</string>
   <string name="added_later">Добавлено. Отправится, когда компьютер будет включён.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">В сети</string>
   <string name="uploading">Отправка на компьютер…</string>
   <string name="use_mobile_data">Использовать мобильные данные</string>
+  <string name="sync_all_photos">Синхронизировать все фото</string>
+  <string name="stop_all_photos">Остановить синхронизацию всех фото</string>
+  <string name="stop_all_photos_body">Фото, уже переданные на компьютер, останутся там.</string>
+  <string name="connect_other">Подключиться к другой комнате</string>
+  <string name="qr_from_photos">Выбрать QR-код из фото</string>
+  <string name="qr_not_found">На этом изображении нет QR-кода комнаты.</string>
+  <string name="photos_syncing">Все фото будут синхронизироваться с компьютером, включая новые.</string>
+  <string name="status_connecting">Подключение…</string>
 </resources>

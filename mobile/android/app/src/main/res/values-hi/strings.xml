@@ -149,7 +149,7 @@
   <string name="intent_not_ready">पहले FolderSync खोलें, किसी रूम से जुड़ें और बैकअप चालू करें।</string>
   <string name="intent_no_network">इस नेटवर्क से बैकअप नहीं हो सकता (सिर्फ़ Wi-Fi)।</string>
   <string name="add">जोड़ें</string>
-  <string name="add_photos">फ़ोटो या वीडियो</string>
+  <string name="add_photos">फ़ोटो चुनें</string>
   <string name="add_files_choice">फ़ाइलें</string>
   <string name="added">जोड़ दिया गया। आपके कंप्यूटर पर भेजा जा रहा है।</string>
   <string name="added_later">जोड़ दिया गया। कंप्यूटर चालू होने पर भेजा जाएगा।</string>
@@ -184,4 +184,12 @@
   <string name="status_online">ऑनलाइन</string>
   <string name="uploading">कंप्यूटर पर भेजा जा रहा है…</string>
   <string name="use_mobile_data">मोबाइल डेटा इस्तेमाल करें</string>
+  <string name="sync_all_photos">सभी फ़ोटो सिंक करें</string>
+  <string name="stop_all_photos">सभी फ़ोटो सिंक करना बंद करें</string>
+  <string name="stop_all_photos_body">जो फ़ोटो कंप्यूटर पर पहुँच चुकी हैं, वे वहीं रहेंगी।</string>
+  <string name="connect_other">दूसरे रूम से जुड़ें</string>
+  <string name="qr_from_photos">फ़ोटो से QR कोड चुनें</string>
+  <string name="qr_not_found">इस तस्वीर में रूम का QR कोड नहीं मिला।</string>
+  <string name="photos_syncing">सभी फ़ोटो कंप्यूटर से सिंक होंगी, नई फ़ोटो भी।</string>
+  <string name="status_connecting">कनेक्ट हो रहा है…</string>
 </resources>

@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Önce FolderSync\'i açın, bir odaya katılın ve yedeklemeyi açın.</string>
   <string name="intent_no_network">Bu ağ yedekleme için kullanılamaz (yalnızca Wi-Fi).</string>
   <string name="add">Ekle</string>
-  <string name="add_photos">Fotoğraf veya video</string>
+  <string name="add_photos">Fotoğraf seç</string>
   <string name="add_files_choice">Dosyalar</string>
   <string name="added">Eklendi. Bilgisayarınıza gönderiliyor.</string>
   <string name="added_later">Eklendi. Bilgisayar açıkken gönderilecek.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Çevrimiçi</string>
   <string name="uploading">Bilgisayara gönderiliyor…</string>
   <string name="use_mobile_data">Mobil veri kullan</string>
+  <string name="sync_all_photos">Tüm fotoğrafları eşzamanla</string>
+  <string name="stop_all_photos">Tüm fotoğrafları eşzamanlamayı durdur</string>
+  <string name="stop_all_photos_body">Bilgisayara zaten gönderilen fotoğraflar orada kalır.</string>
+  <string name="connect_other">Başka bir odaya bağlan</string>
+  <string name="qr_from_photos">Fotoğraflardan QR kodu seç</string>
+  <string name="qr_not_found">Bu resimde oda QR kodu bulunamadı.</string>
+  <string name="photos_syncing">Tüm fotoğraflar bilgisayarla eşzamanlanır, yeniler de.</string>
+  <string name="status_connecting">Bağlanıyor…</string>
 </resources>

@@ -147,7 +147,7 @@
 "intent_not_ready" = "Najprv otvorte FolderSync, pripojte sa k miestnosti a zapnite zálohovanie.";
 "intent_no_network" = "Túto sieť nemožno použiť na zálohovanie (len Wi-Fi).";
 "add" = "Pridať";
-"add_photos" = "Fotky alebo videá";
+"add_photos" = "Vybrať fotky";
 "add_files_choice" = "Súbory";
 "added" = "Pridané. Smeruje do vášho počítača.";
 "added_later" = "Pridané. Odošle sa do počítača, keď bude zapnutý.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Odosiela sa do počítača…";
 "use_mobile_data" = "Používať mobilné dáta";
+"sync_all_photos" = "Synchronizovať všetky fotky";
+"stop_all_photos" = "Zastaviť synchronizáciu všetkých fotiek";
+"stop_all_photos_body" = "Fotky, ktoré už sú v počítači, tam zostanú.";
+"connect_other" = "Pripojiť k inej miestnosti";
+"qr_from_photos" = "Vybrať QR kód z Fotiek";
+"qr_not_found" = "Na tomto obrázku sa nenašiel QR kód miestnosti.";
+"photos_syncing" = "Všetky fotky sa budú synchronizovať s počítačom, aj nové.";
+"status_connecting" = "Pripája sa…";

@@ -157,7 +157,7 @@
   "shortcut_1": "Sauvegarder les photos avec ${applicationName}",
   "shortcut_2": "${applicationName} sauvegarder les photos",
   "add": "Ajouter",
-  "add_photos": "Photos ou vidéos",
+  "add_photos": "Choisir des photos",
   "add_files_choice": "Fichiers",
   "added": "Ajouté. En route vers votre ordinateur.",
   "added_later": "Ajouté. Il sera envoyé quand l'ordinateur sera allumé.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Utiliser les données mobiles",
   "go_file_gone": "Ce fichier n'existe plus.",
   "go_computer_off": "L'ordinateur est éteint. Ouvrez-le quand l'ordinateur est allumé.",
-  "go_cannot_delete": "Seuls les fichiers de ce téléphone peuvent être supprimés."
+  "go_cannot_delete": "Seuls les fichiers de ce téléphone peuvent être supprimés.",
+  "sync_all_photos": "Synchroniser toutes les photos",
+  "stop_all_photos": "Arrêter de synchroniser toutes les photos",
+  "stop_all_photos_body": "Les photos déjà sur l'ordinateur y restent.",
+  "connect_other": "Se connecter à un autre salon",
+  "qr_from_photos": "Choisir un code QR dans Photos",
+  "qr_not_found": "Aucun code QR de salon dans cette image.",
+  "photos_syncing": "Toutes les photos seront synchronisées avec l'ordinateur, les nouvelles aussi.",
+  "status_connecting": "Connexion…"
 }

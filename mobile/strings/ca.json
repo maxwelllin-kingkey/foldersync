@@ -157,7 +157,7 @@
   "shortcut_1": "Copia les fotos amb ${applicationName}",
   "shortcut_2": "${applicationName} copia les fotos",
   "add": "Afegeix",
-  "add_photos": "Fotos o vídeos",
+  "add_photos": "Selecciona fotos",
   "add_files_choice": "Fitxers",
   "added": "Afegit. De camí a l'ordinador.",
   "added_later": "Afegit. S'enviarà quan l'ordinador estigui engegat.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Fes servir dades mòbils",
   "go_file_gone": "Aquest fitxer ja no hi és.",
   "go_computer_off": "L'ordinador està apagat. Obre-ho quan estigui engegat.",
-  "go_cannot_delete": "Només es poden suprimir fitxers d'aquest telèfon."
+  "go_cannot_delete": "Només es poden suprimir fitxers d'aquest telèfon.",
+  "sync_all_photos": "Sincronitza totes les fotos",
+  "stop_all_photos": "Deixa de sincronitzar totes les fotos",
+  "stop_all_photos_body": "Les fotos que ja són a l'ordinador s'hi queden.",
+  "connect_other": "Connecta't a una altra sala",
+  "qr_from_photos": "Tria un codi QR de Fotos",
+  "qr_not_found": "No s'ha trobat cap codi QR de sala en aquesta imatge.",
+  "photos_syncing": "Totes les fotos se sincronitzaran amb l'ordinador, també les noves.",
+  "status_connecting": "S'està connectant…"
 }

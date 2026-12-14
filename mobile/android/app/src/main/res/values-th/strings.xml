@@ -149,7 +149,7 @@
   <string name="intent_not_ready">เปิด FolderSync เข้าร่วมห้อง และเปิดการสำรองก่อน</string>
   <string name="intent_no_network">ใช้เครือข่ายนี้สำรองไม่ได้ (เฉพาะ Wi-Fi)</string>
   <string name="add">เพิ่ม</string>
-  <string name="add_photos">รูปภาพหรือวิดีโอ</string>
+  <string name="add_photos">เลือกรูปภาพ</string>
   <string name="add_files_choice">ไฟล์</string>
   <string name="added">เพิ่มแล้ว กำลังส่งไปยังคอมพิวเตอร์</string>
   <string name="added_later">เพิ่มแล้ว จะส่งไปเมื่อคอมพิวเตอร์เปิดอยู่</string>
@@ -184,4 +184,12 @@
   <string name="status_online">ออนไลน์</string>
   <string name="uploading">กำลังส่งไปยังคอมพิวเตอร์…</string>
   <string name="use_mobile_data">ใช้อินเทอร์เน็ตมือถือ</string>
+  <string name="sync_all_photos">ซิงค์รูปภาพทั้งหมด</string>
+  <string name="stop_all_photos">หยุดซิงค์รูปภาพทั้งหมด</string>
+  <string name="stop_all_photos_body">รูปภาพที่อยู่ในคอมพิวเตอร์แล้วจะยังอยู่ที่นั่น</string>
+  <string name="connect_other">เชื่อมต่อห้องอื่น</string>
+  <string name="qr_from_photos">เลือกคิวอาร์โค้ดจากรูปภาพ</string>
+  <string name="qr_not_found">ไม่พบคิวอาร์โค้ดของห้องในภาพนี้</string>
+  <string name="photos_syncing">รูปภาพทั้งหมดจะซิงค์ไปยังคอมพิวเตอร์ รวมถึงรูปใหม่</string>
+  <string name="status_connecting">กำลังเชื่อมต่อ…</string>
 </resources>

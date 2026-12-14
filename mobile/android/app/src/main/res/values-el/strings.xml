@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Ανοίξτε πρώτα το FolderSync, μπείτε σε δωμάτιο και ενεργοποιήστε τα αντίγραφα.</string>
   <string name="intent_no_network">Αυτό το δίκτυο δεν μπορεί να χρησιμοποιηθεί για αντίγραφα (μόνο Wi-Fi).</string>
   <string name="add">Προσθήκη</string>
-  <string name="add_photos">Φωτογραφίες ή βίντεο</string>
+  <string name="add_photos">Επιλογή φωτογραφιών</string>
   <string name="add_files_choice">Αρχεία</string>
   <string name="added">Προστέθηκε. Στέλνεται στον υπολογιστή σας.</string>
   <string name="added_later">Προστέθηκε. Θα σταλεί όταν ο υπολογιστής είναι ανοιχτός.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Σε σύνδεση</string>
   <string name="uploading">Αποστολή στον υπολογιστή…</string>
   <string name="use_mobile_data">Χρήση δεδομένων κινητής</string>
+  <string name="sync_all_photos">Συγχρονισμός όλων των φωτογραφιών</string>
+  <string name="stop_all_photos">Διακοπή συγχρονισμού όλων των φωτογραφιών</string>
+  <string name="stop_all_photos_body">Οι φωτογραφίες που είναι ήδη στον υπολογιστή μένουν εκεί.</string>
+  <string name="connect_other">Σύνδεση σε άλλο δωμάτιο</string>
+  <string name="qr_from_photos">Επιλογή κωδικού QR από τις Φωτογραφίες</string>
+  <string name="qr_not_found">Δεν βρέθηκε κωδικός QR δωματίου σε αυτή την εικόνα.</string>
+  <string name="photos_syncing">Όλες οι φωτογραφίες θα συγχρονίζονται με τον υπολογιστή, και οι νέες.</string>
+  <string name="status_connecting">Σύνδεση…</string>
 </resources>

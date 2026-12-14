@@ -157,7 +157,7 @@
   "shortcut_1": "Zálohovať fotky pomocou ${applicationName}",
   "shortcut_2": "${applicationName} zálohovať fotky",
   "add": "Pridať",
-  "add_photos": "Fotky alebo videá",
+  "add_photos": "Vybrať fotky",
   "add_files_choice": "Súbory",
   "added": "Pridané. Smeruje do vášho počítača.",
   "added_later": "Pridané. Odošle sa do počítača, keď bude zapnutý.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Používať mobilné dáta",
   "go_file_gone": "Tento súbor už neexistuje.",
   "go_computer_off": "Počítač je vypnutý. Otvorte súbor, keď bude počítač zapnutý.",
-  "go_cannot_delete": "Odstrániť sa dajú len súbory v tomto telefóne."
+  "go_cannot_delete": "Odstrániť sa dajú len súbory v tomto telefóne.",
+  "sync_all_photos": "Synchronizovať všetky fotky",
+  "stop_all_photos": "Zastaviť synchronizáciu všetkých fotiek",
+  "stop_all_photos_body": "Fotky, ktoré už sú v počítači, tam zostanú.",
+  "connect_other": "Pripojiť k inej miestnosti",
+  "qr_from_photos": "Vybrať QR kód z Fotiek",
+  "qr_not_found": "Na tomto obrázku sa nenašiel QR kód miestnosti.",
+  "photos_syncing": "Všetky fotky sa budú synchronizovať s počítačom, aj nové.",
+  "status_connecting": "Pripája sa…"
 }

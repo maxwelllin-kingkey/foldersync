@@ -160,7 +160,7 @@
   "go_computer_off": "電腦沒開，等電腦開著時再打開。",
   "go_cannot_delete": "只能刪除在這支手機上的檔案。",
   "add": "新增",
-  "add_photos": "照片或影片",
+  "add_photos": "選取照片",
   "add_files_choice": "檔案",
   "added": "已加入，正在傳到電腦。",
   "added_later": "已加入，電腦開著時就會傳過去。",
@@ -194,5 +194,13 @@
   "status_computer_off": "電腦沒開",
   "status_online": "在線",
   "uploading": "正在傳到電腦…",
-  "use_mobile_data": "使用行動數據"
+  "use_mobile_data": "使用行動數據",
+  "sync_all_photos": "同步所有相簿",
+  "stop_all_photos": "停止同步所有相簿",
+  "stop_all_photos_body": "已經傳到電腦的照片會留在電腦上。",
+  "connect_other": "連到其他房間",
+  "qr_from_photos": "從相簿選擇 QR code",
+  "qr_not_found": "這張圖片裡找不到房間的 QR code。",
+  "photos_syncing": "所有照片都會同步到電腦，之後新增的也會。",
+  "status_connecting": "連線中…"
 }

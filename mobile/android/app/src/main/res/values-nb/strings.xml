@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Åpne FolderSync først, bli med i et rom og slå på sikkerhetskopiering.</string>
   <string name="intent_no_network">Dette nettverket kan ikke brukes til sikkerhetskopiering (bare Wi-Fi).</string>
   <string name="add">Legg til</string>
-  <string name="add_photos">Bilder eller videoer</string>
+  <string name="add_photos">Velg bilder</string>
   <string name="add_files_choice">Filer</string>
   <string name="added">Lagt til. På vei til datamaskinen.</string>
   <string name="added_later">Lagt til. Sendes til datamaskinen når den er på.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Pålogget</string>
   <string name="uploading">Sendes til datamaskinen…</string>
   <string name="use_mobile_data">Bruk mobildata</string>
+  <string name="sync_all_photos">Synkroniser alle bilder</string>
+  <string name="stop_all_photos">Stopp synkronisering av alle bilder</string>
+  <string name="stop_all_photos_body">Bilder som allerede er på datamaskinen, blir der.</string>
+  <string name="connect_other">Koble til et annet rom</string>
+  <string name="qr_from_photos">Velg en QR-kode fra Bilder</string>
+  <string name="qr_not_found">Fant ingen rom-QR-kode i bildet.</string>
+  <string name="photos_syncing">Alle bilder synkroniseres med datamaskinen, også nye.</string>
+  <string name="status_connecting">Kobler til…</string>
 </resources>

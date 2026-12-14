@@ -147,7 +147,7 @@
 "intent_not_ready" = "Ouvrez d'abord FolderSync, rejoignez un salon et activez la sauvegarde.";
 "intent_no_network" = "Ce réseau ne peut pas servir à la sauvegarde (Wi-Fi uniquement).";
 "add" = "Ajouter";
-"add_photos" = "Photos ou vidéos";
+"add_photos" = "Choisir des photos";
 "add_files_choice" = "Fichiers";
 "added" = "Ajouté. En route vers votre ordinateur.";
 "added_later" = "Ajouté. Il sera envoyé quand l'ordinateur sera allumé.";
@@ -182,3 +182,11 @@
 "status_online" = "En ligne";
 "uploading" = "Envoi vers l'ordinateur…";
 "use_mobile_data" = "Utiliser les données mobiles";
+"sync_all_photos" = "Synchroniser toutes les photos";
+"stop_all_photos" = "Arrêter de synchroniser toutes les photos";
+"stop_all_photos_body" = "Les photos déjà sur l'ordinateur y restent.";
+"connect_other" = "Se connecter à un autre salon";
+"qr_from_photos" = "Choisir un code QR dans Photos";
+"qr_not_found" = "Aucun code QR de salon dans cette image.";
+"photos_syncing" = "Toutes les photos seront synchronisées avec l'ordinateur, les nouvelles aussi.";
+"status_connecting" = "Connexion…";

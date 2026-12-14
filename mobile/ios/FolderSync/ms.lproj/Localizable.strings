@@ -147,7 +147,7 @@
 "intent_not_ready" = "Buka FolderSync dahulu, sertai bilik dan hidupkan sandaran.";
 "intent_no_network" = "Rangkaian ini tidak boleh digunakan untuk sandaran (Wi-Fi sahaja).";
 "add" = "Tambah";
-"add_photos" = "Foto atau video";
+"add_photos" = "Pilih foto";
 "add_files_choice" = "Fail";
 "added" = "Ditambah. Sedang dihantar ke komputer.";
 "added_later" = "Ditambah. Akan dihantar apabila komputer dihidupkan.";
@@ -182,3 +182,11 @@
 "status_online" = "Dalam talian";
 "uploading" = "Menghantar ke komputer…";
 "use_mobile_data" = "Guna data mudah alih";
+"sync_all_photos" = "Segerakkan semua foto";
+"stop_all_photos" = "Berhenti menyegerakkan semua foto";
+"stop_all_photos_body" = "Foto yang sudah ada di komputer kekal di sana.";
+"connect_other" = "Sambung ke bilik lain";
+"qr_from_photos" = "Pilih kod QR daripada Foto";
+"qr_not_found" = "Tiada kod QR bilik ditemui dalam gambar ini.";
+"photos_syncing" = "Semua foto akan disegerakkan ke komputer, termasuk yang baharu.";
+"status_connecting" = "Menyambung…";

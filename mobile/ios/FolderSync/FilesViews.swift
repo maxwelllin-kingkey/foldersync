@@ -273,6 +273,11 @@ struct AddButton: View {
         .accessibilityLabel(L("add"))
         .accessibilityIdentifier("add")
         .confirmationDialog(L("add"), isPresented: $choosing) {
+            // On the first screen: every photo, now and to come, goes to the computer.
+            if folderID == nil && !model.backup {
+                Button(L("sync_all_photos")) { model.syncAllPhotos() }
+                    .accessibilityIdentifier("sync-all-photos")
+            }
             Button(L("add_photos")) { pickingPhotos = true }
                 .accessibilityIdentifier("add-photos")
             Button(L("add_files_choice")) { pickingFiles = true }

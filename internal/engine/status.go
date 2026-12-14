@@ -18,6 +18,9 @@ type Status struct {
 	Served       int64 `json:"served"`
 	ServedBytes  int64 `json:"servedBytes"`
 	FetchedBytes int64 `json:"fetchedBytes"`
+	// InRoom: in the room now; Others: how many others are there (connected or still being reached).
+	InRoom bool `json:"inRoom"`
+	Others int  `json:"others"`
 }
 
 // DeviceStatus is one connected device.
@@ -43,6 +46,9 @@ func (e *Engine) Status() Status {
 	status.Cloud = e.cloudStatus()
 	status.Served, status.ServedBytes = e.transfers.served.Load(), e.transfers.servedBytes.Load()
 	status.FetchedBytes = e.transfers.fetchedBytes.Load()
+	if e.room != nil {
+		status.InRoom, status.Others = e.room.Presence()
+	}
 	for _, peer := range e.syncPeers() {
 		e.mu.Lock()
 		name := peer.name

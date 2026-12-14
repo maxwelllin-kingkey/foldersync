@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Abre FolderSync, únete a una sala y activa la copia primero.</string>
   <string name="intent_no_network">Esta red no se puede usar para copiar (solo Wi-Fi).</string>
   <string name="add">Añadir</string>
-  <string name="add_photos">Fotos o videos</string>
+  <string name="add_photos">Seleccionar fotos</string>
   <string name="add_files_choice">Archivos</string>
   <string name="added">Añadido. Va camino de tu ordenador.</string>
   <string name="added_later">Añadido. Se enviará cuando el ordenador esté encendido.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">En línea</string>
   <string name="uploading">Enviando al ordenador…</string>
   <string name="use_mobile_data">Usar datos móviles</string>
+  <string name="sync_all_photos">Sincronizar todas las fotos</string>
+  <string name="stop_all_photos">Dejar de sincronizar todas las fotos</string>
+  <string name="stop_all_photos_body">Las fotos que ya están en el ordenador se quedan allí.</string>
+  <string name="connect_other">Conectar a otra sala</string>
+  <string name="qr_from_photos">Elegir un código QR de Fotos</string>
+  <string name="qr_not_found">No se encontró ningún código QR de sala en esta imagen.</string>
+  <string name="photos_syncing">Todas las fotos se sincronizarán con el ordenador, también las nuevas.</string>
+  <string name="status_connecting">Conectando…</string>
 </resources>

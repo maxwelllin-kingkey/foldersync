@@ -147,7 +147,7 @@
 "intent_not_ready" = "Åbn FolderSync først, deltag i et rum, og slå sikkerhedskopiering til.";
 "intent_no_network" = "Dette netværk kan ikke bruges til sikkerhedskopiering (kun wi-fi).";
 "add" = "Tilføj";
-"add_photos" = "Billeder eller videoer";
+"add_photos" = "Vælg billeder";
 "add_files_choice" = "Filer";
 "added" = "Tilføjet. På vej til din computer.";
 "added_later" = "Tilføjet. Sendes til computeren, når den er tændt.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Sendes til computeren…";
 "use_mobile_data" = "Brug mobildata";
+"sync_all_photos" = "Synkroniser alle billeder";
+"stop_all_photos" = "Stop synkronisering af alle billeder";
+"stop_all_photos_body" = "Billeder, der allerede er på computeren, bliver der.";
+"connect_other" = "Opret forbindelse til et andet rum";
+"qr_from_photos" = "Vælg en QR-kode fra Fotos";
+"qr_not_found" = "Der blev ikke fundet nogen rum-QR-kode i billedet.";
+"photos_syncing" = "Alle billeder synkroniseres med computeren, også nye.";
+"status_connecting" = "Opretter forbindelse…";

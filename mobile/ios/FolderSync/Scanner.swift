@@ -1,42 +1,67 @@
 import AVFoundation
+import CoreImage
+import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Scans a room's QR code with the camera, on the phone: the computer's
-/// FolderSync settings and the web version show one. `found` gets the
-/// code's text once.
+/// Scans a room's QR code with the camera, on the phone (the computer's
+/// FolderSync settings and the web version show one), or reads it from a
+/// picture, or takes the code typed. `found` gets the text once.
 struct RoomScanner: View {
     let found: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
+    @State private var picked: PhotosPickerItem?
+    @State private var typing = false
+    @State private var code = ""
+    @State private var problem: String?
 
     var body: some View {
         NavigationStack {
-            Group {
-                switch access {
-                case .authorized:
-                    CameraView(found: { text in
-                        dismiss()
-                        found(text)
-                    })
-                    .ignoresSafeArea(edges: .bottom)
-                    .overlay(alignment: .top) {
-                        Text(L("scan_aim"))
-                            .padding(10)
-                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
-                            .padding()
-                    }
-                case .notDetermined:
-                    ProgressView()
-                default:
-                    VStack(spacing: 12) {
-                        Text(L("scan_no_camera_ios"))
-                        if let settings = URL(string: UIApplication.openSettingsURLString) {
-                            Link(L("open_settings"), destination: settings)
+            VStack(spacing: 0) {
+                Group {
+                    switch access {
+                    case .authorized:
+                        CameraView(found: finish)
+                            .overlay(alignment: .top) {
+                                Text(L("scan_aim"))
+                                    .padding(10)
+                                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                                    .padding()
+                            }
+                    case .notDetermined:
+                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    default:
+                        VStack(spacing: 12) {
+                            Text(L("scan_no_camera_ios"))
+                            if let settings = URL(string: UIApplication.openSettingsURLString) {
+                                Link(L("open_settings"), destination: settings)
+                            }
                         }
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .padding()
                 }
+                // A picture of the QR code (a screenshot sent by someone), or the code itself.
+                VStack(spacing: 10) {
+                    if let problem {
+                        Text(problem).foregroundStyle(.red).font(.footnote).multilineTextAlignment(.center)
+                    }
+                    PhotosPicker(selection: $picked, matching: .images) {
+                        Label(L("qr_from_photos"), systemImage: "photo")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("qr-from-photos")
+                    Button(L("enter_code")) {
+                        code = ""
+                        typing = true
+                    }
+                    .accessibilityIdentifier("scanner-enter-code")
+                }
+                .padding()
+                .background(.bar)
             }
             .navigationTitle(L("scan_qr"))
             .navigationBarTitleDisplayMode(.inline)
@@ -45,6 +70,16 @@ struct RoomScanner: View {
                     Button(L("cancel")) { dismiss() }.accessibilityIdentifier("scan-cancel")
                 }
             }
+            .alert(L("enter_code"), isPresented: $typing) {
+                TextField(L("connect_code"), text: $code)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button(L("connect")) {
+                    let entered = code.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !entered.isEmpty { finish(entered) }
+                }
+                Button(L("cancel"), role: .cancel) {}
+            }
         }
         .task {
             if access == .notDetermined {
@@ -52,6 +87,31 @@ struct RoomScanner: View {
                 access = AVCaptureDevice.authorizationStatus(for: .video)
             }
         }
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            picked = nil
+            Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                if let text = data.flatMap(Self.qrText) {
+                    finish(text)
+                } else {
+                    problem = L("qr_not_found")
+                }
+            }
+        }
+    }
+
+    private func finish(_ text: String) {
+        dismiss()
+        found(text)
+    }
+
+    /// The text of the QR code in a picture, if it has one.
+    static func qrText(in data: Data) -> String? {
+        guard let image = CIImage(data: data),
+              let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+        else { return nil }
+        return detector.features(in: image).compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
     }
 }
 

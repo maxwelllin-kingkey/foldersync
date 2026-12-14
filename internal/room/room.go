@@ -70,9 +70,12 @@ type Room struct {
 	self      Member
 	peers     map[string]*Peer
 	signaling *signaling
-	ctx       context.Context
-	relay     []webrtc.ICEServer
-	relayAt   time.Time
+	// joined: in the room now (welcomed); members: the others there, connected or not.
+	joined  bool
+	members map[string]bool
+	ctx     context.Context
+	relay   []webrtc.ICEServer
+	relayAt time.Time
 	// relayQuotaAt: when the service last refused relay credentials because
 	// this network's allowance for the day was used up.
 	relayQuotaAt time.Time
@@ -94,6 +97,14 @@ func New(config Config, handler Handler, logger *slog.Logger) *Room {
 		settings.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 	}
 	return &Room{config: config, handler: handler, logger: logger, peers: map[string]*Peer{}, api: webrtc.NewAPI(webrtc.WithSettingEngine(settings))}
+}
+
+// Presence says whether this member is in the room now, and how many others
+// are (connected to or not: a computer still being reached counts).
+func (r *Room) Presence() (joined bool, others int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.joined, len(r.members)
 }
 
 // Peers lists the connected peers.
@@ -160,6 +171,11 @@ func (r *Room) session(ctx context.Context) error {
 	r.ctx = sessionCtx
 	r.mu.Unlock()
 	defer r.closeAll()
+	defer func() {
+		r.mu.Lock()
+		r.joined, r.members = false, nil
+		r.mu.Unlock()
+	}()
 
 	go func() {
 		ticker := time.NewTicker(25 * time.Second)
@@ -192,6 +208,11 @@ func (r *Room) session(ctx context.Context) error {
 		case "welcome":
 			r.mu.Lock()
 			r.self = message.Self
+			r.joined = true
+			r.members = map[string]bool{}
+			for _, member := range message.Peers {
+				r.members[member.ID] = true
+			}
 			r.mu.Unlock()
 			r.logger.Info("joined the room", "self", message.Self.ID, "others", len(message.Peers))
 			// The newcomer offers to everyone already there (§4.4).
@@ -206,10 +227,12 @@ func (r *Room) session(ctx context.Context) error {
 				}
 			}
 		case "peer-joined":
+			r.noteMember(message.Peer.ID, true)
 			if _, err := r.addPeer(message.Peer, false, servers); err != nil {
 				r.logger.Warn("peer setup failed", "peer", message.Peer.ID, "err", err)
 			}
 		case "peer-left":
+			r.noteMember(message.PeerID, false)
 			r.removePeer(message.PeerID)
 		case "signal":
 			var payload signalData
@@ -220,6 +243,7 @@ func (r *Room) session(ctx context.Context) error {
 			peer := r.peers[message.From]
 			r.mu.Unlock()
 			if peer == nil {
+				r.noteMember(message.From, true)
 				// A signal from someone not announced yet: they joined after us.
 				peer, err = r.addPeer(Member{ID: message.From}, false, servers)
 				if err != nil {
@@ -230,6 +254,19 @@ func (r *Room) session(ctx context.Context) error {
 		case "error":
 			r.logger.Warn("room error", "code", message.Code)
 		}
+	}
+}
+
+func (r *Room) noteMember(id string, here bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.members == nil {
+		return
+	}
+	if here {
+		r.members[id] = true
+	} else {
+		delete(r.members, id)
 	}
 }
 

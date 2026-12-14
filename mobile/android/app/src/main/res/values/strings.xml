@@ -150,7 +150,7 @@
   <string name="intent_not_ready">Open FolderSync first, join a room and turn on backup.</string>
   <string name="intent_no_network">This network can\'t be used for backup (Wi-Fi only).</string>
   <string name="add">Add</string>
-  <string name="add_photos">Photos or videos</string>
+  <string name="add_photos">Select photos</string>
   <string name="add_files_choice">Files</string>
   <string name="added">Added. On its way to your computer.</string>
   <string name="added_later">Added. It goes to your computer when it\'s on.</string>
@@ -185,4 +185,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Sending to the computer…</string>
   <string name="use_mobile_data">Use mobile data</string>
+  <string name="sync_all_photos">Sync all photos</string>
+  <string name="stop_all_photos">Stop syncing all photos</string>
+  <string name="stop_all_photos_body">Photos already on the computer stay there.</string>
+  <string name="connect_other">Connect to another room</string>
+  <string name="qr_from_photos">Choose a QR code from Photos</string>
+  <string name="qr_not_found">No room QR code was found in this picture.</string>
+  <string name="photos_syncing">All photos will sync to the computer, new ones too.</string>
+  <string name="status_connecting">Connecting…</string>
 </resources>

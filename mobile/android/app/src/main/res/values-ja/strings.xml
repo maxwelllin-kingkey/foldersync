@@ -149,7 +149,7 @@
   <string name="intent_not_ready">先に FolderSync を開き、ルームに参加してバックアップをオンにしてください。</string>
   <string name="intent_no_network">現在のネットワークではバックアップできません（Wi-Fi のみの場合）。</string>
   <string name="add">追加</string>
-  <string name="add_photos">写真またはビデオ</string>
+  <string name="add_photos">写真を選択</string>
   <string name="add_files_choice">ファイル</string>
   <string name="added">追加しました。パソコンに送っています。</string>
   <string name="added_later">追加しました。パソコンの電源が入ったら送られます。</string>
@@ -184,4 +184,12 @@
   <string name="status_online">オンライン</string>
   <string name="uploading">パソコンに送信中…</string>
   <string name="use_mobile_data">モバイルデータを使用</string>
+  <string name="sync_all_photos">すべての写真を同期</string>
+  <string name="stop_all_photos">すべての写真の同期を停止</string>
+  <string name="stop_all_photos_body">コンピュータに送った写真はそのまま残ります。</string>
+  <string name="connect_other">別のルームに接続</string>
+  <string name="qr_from_photos">写真から QR コードを選択</string>
+  <string name="qr_not_found">この画像にルームの QR コードが見つかりません。</string>
+  <string name="photos_syncing">すべての写真がコンピュータに同期されます。新しい写真も同期されます。</string>
+  <string name="status_connecting">接続中…</string>
 </resources>

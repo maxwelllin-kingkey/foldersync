@@ -147,7 +147,7 @@
 "intent_not_ready" = "Abra o FolderSync, entre em uma sala e ative o backup primeiro.";
 "intent_no_network" = "Esta rede não pode ser usada para backup (só Wi-Fi).";
 "add" = "Adicionar";
-"add_photos" = "Fotografias ou vídeos";
+"add_photos" = "Selecionar fotografias";
 "add_files_choice" = "Ficheiros";
 "added" = "Adicionado. A caminho do seu computador.";
 "added_later" = "Adicionado. Vai para o computador quando estiver ligado.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "A enviar para o computador…";
 "use_mobile_data" = "Usar dados móveis";
+"sync_all_photos" = "Sincronizar todas as fotografias";
+"stop_all_photos" = "Parar de sincronizar todas as fotografias";
+"stop_all_photos_body" = "As fotografias que já estão no computador ficam lá.";
+"connect_other" = "Ligar a outra sala";
+"qr_from_photos" = "Escolher um código QR das Fotografias";
+"qr_not_found" = "Não foi encontrado nenhum código QR de sala nesta imagem.";
+"photos_syncing" = "Todas as fotografias serão sincronizadas com o computador, incluindo as novas.";
+"status_connecting" = "A ligar…";

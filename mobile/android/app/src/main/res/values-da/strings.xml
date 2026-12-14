@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Åbn FolderSync først, deltag i et rum, og slå sikkerhedskopiering til.</string>
   <string name="intent_no_network">Dette netværk kan ikke bruges til sikkerhedskopiering (kun wi-fi).</string>
   <string name="add">Tilføj</string>
-  <string name="add_photos">Billeder eller videoer</string>
+  <string name="add_photos">Vælg billeder</string>
   <string name="add_files_choice">Filer</string>
   <string name="added">Tilføjet. På vej til din computer.</string>
   <string name="added_later">Tilføjet. Sendes til computeren, når den er tændt.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Sendes til computeren…</string>
   <string name="use_mobile_data">Brug mobildata</string>
+  <string name="sync_all_photos">Synkroniser alle billeder</string>
+  <string name="stop_all_photos">Stop synkronisering af alle billeder</string>
+  <string name="stop_all_photos_body">Billeder, der allerede er på computeren, bliver der.</string>
+  <string name="connect_other">Opret forbindelse til et andet rum</string>
+  <string name="qr_from_photos">Vælg en QR-kode fra Fotos</string>
+  <string name="qr_not_found">Der blev ikke fundet nogen rum-QR-kode i billedet.</string>
+  <string name="photos_syncing">Alle billeder synkroniseres med computeren, også nye.</string>
+  <string name="status_connecting">Opretter forbindelse…</string>
 </resources>

@@ -157,7 +157,7 @@
   "shortcut_1": "${applicationName} で写真をバックアップ",
   "shortcut_2": "${applicationName} 写真をバックアップ",
   "add": "追加",
-  "add_photos": "写真またはビデオ",
+  "add_photos": "写真を選択",
   "add_files_choice": "ファイル",
   "added": "追加しました。パソコンに送っています。",
   "added_later": "追加しました。パソコンの電源が入ったら送られます。",
@@ -194,5 +194,13 @@
   "use_mobile_data": "モバイルデータを使用",
   "go_file_gone": "このファイルはもうありません。",
   "go_computer_off": "パソコンの電源が切れています。電源が入ったら開いてください。",
-  "go_cannot_delete": "削除できるのはこのスマホにあるファイルだけです。"
+  "go_cannot_delete": "削除できるのはこのスマホにあるファイルだけです。",
+  "sync_all_photos": "すべての写真を同期",
+  "stop_all_photos": "すべての写真の同期を停止",
+  "stop_all_photos_body": "コンピュータに送った写真はそのまま残ります。",
+  "connect_other": "別のルームに接続",
+  "qr_from_photos": "写真から QR コードを選択",
+  "qr_not_found": "この画像にルームの QR コードが見つかりません。",
+  "photos_syncing": "すべての写真がコンピュータに同期されます。新しい写真も同期されます。",
+  "status_connecting": "接続中…"
 }

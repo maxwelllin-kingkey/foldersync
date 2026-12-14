@@ -147,7 +147,7 @@
 "intent_not_ready" = "请先打开 FolderSync，加入房间并开启备份。";
 "intent_no_network" = "现在的网络不能备份（只用 Wi-Fi 时）。";
 "add" = "添加";
-"add_photos" = "照片或视频";
+"add_photos" = "选取照片";
 "add_files_choice" = "文件";
 "added" = "已添加，正在传到电脑。";
 "added_later" = "已添加，电脑开着时就会传过去。";
@@ -182,3 +182,11 @@
 "status_online" = "在线";
 "uploading" = "正在传到电脑…";
 "use_mobile_data" = "使用移动数据";
+"sync_all_photos" = "同步所有相册";
+"stop_all_photos" = "停止同步所有相册";
+"stop_all_photos_body" = "已经传到电脑的照片会留在电脑上。";
+"connect_other" = "连接到其他房间";
+"qr_from_photos" = "从相册选择二维码";
+"qr_not_found" = "这张图片里找不到房间的二维码。";
+"photos_syncing" = "所有照片都会同步到电脑，之后新增的也会。";
+"status_connecting" = "连接中…";

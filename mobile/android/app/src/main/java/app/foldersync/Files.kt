@@ -24,6 +24,8 @@ data class KeptFolder(
 data class HomeView(
   val room: String = "",
   val computers: List<String> = emptyList(),
+  /** No computer connected yet, but one may be on its way. */
+  val connecting: Boolean = false,
   val folders: List<HomeFolder> = emptyList(),
   val photosOn: Boolean = false,
   val photosWaiting: Int = 0,
@@ -37,6 +39,7 @@ data class HomeView(
       return HomeView(
         room = json.optString("room"),
         computers = List(computers?.length() ?: 0) { computers!!.getString(it) },
+        connecting = json.optBoolean("connecting"),
         folders = List(folders?.length() ?: 0) { HomeFolder.parse(folders!!.getJSONObject(it)) },
         photosOn = photos?.optBoolean("on") ?: false,
         photosWaiting = photos?.optInt("waiting") ?: 0,

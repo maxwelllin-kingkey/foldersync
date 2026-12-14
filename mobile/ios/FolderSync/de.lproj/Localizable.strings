@@ -147,7 +147,7 @@
 "intent_not_ready" = "Öffne zuerst FolderSync, tritt einem Raum bei und schalte die Sicherung ein.";
 "intent_no_network" = "Dieses Netzwerk kann nicht zum Sichern genutzt werden (nur WLAN).";
 "add" = "Hinzufügen";
-"add_photos" = "Fotos oder Videos";
+"add_photos" = "Fotos auswählen";
 "add_files_choice" = "Dateien";
 "added" = "Hinzugefügt. Unterwegs zu deinem Computer.";
 "added_later" = "Hinzugefügt. Es geht zum Computer, sobald er an ist.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Wird an den Computer gesendet…";
 "use_mobile_data" = "Mobile Daten verwenden";
+"sync_all_photos" = "Alle Fotos synchronisieren";
+"stop_all_photos" = "Synchronisieren aller Fotos beenden";
+"stop_all_photos_body" = "Fotos, die schon auf dem Computer sind, bleiben dort.";
+"connect_other" = "Mit anderem Raum verbinden";
+"qr_from_photos" = "QR-Code aus Fotos wählen";
+"qr_not_found" = "In diesem Bild wurde kein Raum-QR-Code gefunden.";
+"photos_syncing" = "Alle Fotos werden mit dem Computer synchronisiert, auch neue.";
+"status_connecting" = "Verbinden…";

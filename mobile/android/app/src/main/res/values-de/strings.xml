@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Öffne zuerst FolderSync, tritt einem Raum bei und schalte die Sicherung ein.</string>
   <string name="intent_no_network">Dieses Netzwerk kann nicht zum Sichern genutzt werden (nur WLAN).</string>
   <string name="add">Hinzufügen</string>
-  <string name="add_photos">Fotos oder Videos</string>
+  <string name="add_photos">Fotos auswählen</string>
   <string name="add_files_choice">Dateien</string>
   <string name="added">Hinzugefügt. Unterwegs zu deinem Computer.</string>
   <string name="added_later">Hinzugefügt. Es geht zum Computer, sobald er an ist.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Online</string>
   <string name="uploading">Wird an den Computer gesendet…</string>
   <string name="use_mobile_data">Mobile Daten verwenden</string>
+  <string name="sync_all_photos">Alle Fotos synchronisieren</string>
+  <string name="stop_all_photos">Synchronisieren aller Fotos beenden</string>
+  <string name="stop_all_photos_body">Fotos, die schon auf dem Computer sind, bleiben dort.</string>
+  <string name="connect_other">Mit anderem Raum verbinden</string>
+  <string name="qr_from_photos">QR-Code aus Fotos wählen</string>
+  <string name="qr_not_found">In diesem Bild wurde kein Raum-QR-Code gefunden.</string>
+  <string name="photos_syncing">Alle Fotos werden mit dem Computer synchronisiert, auch neue.</string>
+  <string name="status_connecting">Verbinden…</string>
 </resources>

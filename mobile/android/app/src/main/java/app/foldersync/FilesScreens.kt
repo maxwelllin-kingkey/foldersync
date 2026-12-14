@@ -310,6 +310,14 @@ fun AddButton(activity: MainActivity, folderId: String?, dir: String, modifier: 
       Icon(painterResource(R.drawable.ic_add), t(R.string.add))
     }
     DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+      // On the first screen: every photo, now and to come, goes to the computer.
+      if (folderId == null && !Prefs.backup(activity)) {
+        DropdownMenuItem(text = { Text(t(R.string.sync_all_photos)) }, modifier = Modifier.testTag("sync-all-photos"), onClick = {
+          choosing = false
+          activity.syncAllPhotos()
+          added()
+        })
+      }
       DropdownMenuItem(text = { Text(t(R.string.add_photos)) }, modifier = Modifier.testTag("add-photos"), onClick = {
         choosing = false
         photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))

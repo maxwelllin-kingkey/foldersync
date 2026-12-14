@@ -147,7 +147,7 @@
 "intent_not_ready" = "Open FolderSync first, join a room and turn on backup.";
 "intent_no_network" = "This network can't be used for backup (Wi-Fi only).";
 "add" = "Add";
-"add_photos" = "Photos or videos";
+"add_photos" = "Select photos";
 "add_files_choice" = "Files";
 "added" = "Added. On its way to your computer.";
 "added_later" = "Added. It goes to your computer when it's on.";
@@ -182,3 +182,11 @@
 "status_online" = "Online";
 "uploading" = "Sending to the computer…";
 "use_mobile_data" = "Use mobile data";
+"sync_all_photos" = "Sync all photos";
+"stop_all_photos" = "Stop syncing all photos";
+"stop_all_photos_body" = "Photos already on the computer stay there.";
+"connect_other" = "Connect to another room";
+"qr_from_photos" = "Choose a QR code from Photos";
+"qr_not_found" = "No room QR code was found in this picture.";
+"photos_syncing" = "All photos will sync to the computer, new ones too.";
+"status_connecting" = "Connecting…";

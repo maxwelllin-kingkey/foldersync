@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Najprije otvorite FolderSync, uđite u sobu i uključite kopiranje.</string>
   <string name="intent_no_network">Ova mreža ne može se koristiti za kopiranje (samo Wi-Fi).</string>
   <string name="add">Dodaj</string>
-  <string name="add_photos">Fotografije ili videozapisi</string>
+  <string name="add_photos">Odaberi fotografije</string>
   <string name="add_files_choice">Datoteke</string>
   <string name="added">Dodano. Na putu prema računalu.</string>
   <string name="added_later">Dodano. Stići će na računalo kad bude uključeno.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Na mreži</string>
   <string name="uploading">Šalje se na računalo…</string>
   <string name="use_mobile_data">Koristi mobilne podatke</string>
+  <string name="sync_all_photos">Sinkroniziraj sve fotografije</string>
+  <string name="stop_all_photos">Zaustavi sinkronizaciju svih fotografija</string>
+  <string name="stop_all_photos_body">Fotografije koje su već na računalu ostaju ondje.</string>
+  <string name="connect_other">Poveži se s drugom sobom</string>
+  <string name="qr_from_photos">Odaberi QR kôd iz Fotografija</string>
+  <string name="qr_not_found">Na ovoj slici nije pronađen QR kôd sobe.</string>
+  <string name="photos_syncing">Sve fotografije sinkronizirat će se s računalom, i nove.</string>
+  <string name="status_connecting">Povezivanje…</string>
 </resources>

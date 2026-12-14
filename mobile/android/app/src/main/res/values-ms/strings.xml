@@ -149,7 +149,7 @@
   <string name="intent_not_ready">Buka FolderSync dahulu, sertai bilik dan hidupkan sandaran.</string>
   <string name="intent_no_network">Rangkaian ini tidak boleh digunakan untuk sandaran (Wi-Fi sahaja).</string>
   <string name="add">Tambah</string>
-  <string name="add_photos">Foto atau video</string>
+  <string name="add_photos">Pilih foto</string>
   <string name="add_files_choice">Fail</string>
   <string name="added">Ditambah. Sedang dihantar ke komputer.</string>
   <string name="added_later">Ditambah. Akan dihantar apabila komputer dihidupkan.</string>
@@ -184,4 +184,12 @@
   <string name="status_online">Dalam talian</string>
   <string name="uploading">Menghantar ke komputer…</string>
   <string name="use_mobile_data">Guna data mudah alih</string>
+  <string name="sync_all_photos">Segerakkan semua foto</string>
+  <string name="stop_all_photos">Berhenti menyegerakkan semua foto</string>
+  <string name="stop_all_photos_body">Foto yang sudah ada di komputer kekal di sana.</string>
+  <string name="connect_other">Sambung ke bilik lain</string>
+  <string name="qr_from_photos">Pilih kod QR daripada Foto</string>
+  <string name="qr_not_found">Tiada kod QR bilik ditemui dalam gambar ini.</string>
+  <string name="photos_syncing">Semua foto akan disegerakkan ke komputer, termasuk yang baharu.</string>
+  <string name="status_connecting">Menyambung…</string>
 </resources>

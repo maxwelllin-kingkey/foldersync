@@ -157,7 +157,7 @@
   "shortcut_1": "Kopiraj fotografije pomoću ${applicationName}",
   "shortcut_2": "${applicationName} kopiraj fotografije",
   "add": "Dodaj",
-  "add_photos": "Fotografije ili videozapisi",
+  "add_photos": "Odaberi fotografije",
   "add_files_choice": "Datoteke",
   "added": "Dodano. Na putu prema računalu.",
   "added_later": "Dodano. Stići će na računalo kad bude uključeno.",
@@ -194,5 +194,13 @@
   "use_mobile_data": "Koristi mobilne podatke",
   "go_file_gone": "Ova datoteka više ne postoji.",
   "go_computer_off": "Računalo je isključeno. Otvori datoteku kad je računalo uključeno.",
-  "go_cannot_delete": "Mogu se brisati samo datoteke na ovom telefonu."
+  "go_cannot_delete": "Mogu se brisati samo datoteke na ovom telefonu.",
+  "sync_all_photos": "Sinkroniziraj sve fotografije",
+  "stop_all_photos": "Zaustavi sinkronizaciju svih fotografija",
+  "stop_all_photos_body": "Fotografije koje su već na računalu ostaju ondje.",
+  "connect_other": "Poveži se s drugom sobom",
+  "qr_from_photos": "Odaberi QR kôd iz Fotografija",
+  "qr_not_found": "Na ovoj slici nije pronađen QR kôd sobe.",
+  "photos_syncing": "Sve fotografije sinkronizirat će se s računalom, i nove.",
+  "status_connecting": "Povezivanje…"
 }
