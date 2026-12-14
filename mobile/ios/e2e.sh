@@ -104,6 +104,10 @@ if [ -n "$pad" ]; then
   store_shots "$pad" ipad || true
 fi
 wait "$computer" || status=$?
+# A photo is sent once (the iPad's app is ended again and again for its pictures):
+# one sent again arrives under a numbered name.
+again="$(find "$work/computer/received" -type f -name '* ([0-9]*).*' 2>/dev/null | wc -l | tr -d ' ')"
+if [ "$again" != 0 ]; then echo "$again photos were sent again"; status=1; fi
 data="$(xcrun simctl get_app_container "$udid" app.foldersync data)"
 support="$data/Library/Application Support/FolderSync"
 # The copies made for sending go once the computer has them.

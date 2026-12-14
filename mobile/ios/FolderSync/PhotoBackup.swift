@@ -167,13 +167,21 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
 
     private func stepNow(delivered: [String], network: Bool, deadline: Date) -> Counts {
         load()
-        // What the computers now have in full: its copy here goes.
+        // What the computers now have in full: its copy here goes, once the
+        // ledger says so (a copy gone while the ledger still lists it would
+        // be made again, and sent again under a new name, if the app ended
+        // before saving).
+        var sent: [String] = []
         for full in delivered {
             let rel = relative(full)
             guard let key = ledger.staged.removeValue(forKey: rel) else { continue }
             ledger.backed.insert(key)
-            try? FileManager.default.removeItem(atPath: full)
+            sent.append(full)
             dirty = true
+        }
+        if !sent.isEmpty {
+            saveNow(force: true)
+            for full in sent { try? FileManager.default.removeItem(atPath: full) }
         }
         // A copy that went missing is copied again.
         for (rel, _) in ledger.staged where !FileManager.default.fileExists(atPath: staging.appendingPathComponent(rel).path) {
