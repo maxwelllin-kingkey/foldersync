@@ -123,6 +123,10 @@ class MainActivity : ComponentActivity() {
   override fun onStop() {
     visible = false
     runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkWatch) }
+    // Files still on their way go on after the app is left.
+    Core.later {
+      if (syncing && Network.allowed(this) && Backup.busy()) Backup.continueNow(this)
+    }
     refresh()
     super.onStop()
   }

@@ -50,9 +50,9 @@ enum Backup {
     /// until every photo is on a computer and the kept files are in step, no
     /// computer is in reach, nothing moves for two minutes, the time is up,
     /// or `stop` says so.
-    static func run(seconds: TimeInterval, stop: @escaping () -> Bool = { false },
+    static func run(seconds: TimeInterval, force: Bool = false, stop: @escaping () -> Bool = { false },
                     report: ((PhotoBackup.Counts) -> Void)? = nil) async -> Outcome {
-        guard anything else { return .notReady }
+        guard force || anything else { return .notReady }
         let photos = ready
         await NetworkWatch.shared.settle()
         guard NetworkWatch.shared.allowed else { return .noNetwork }
@@ -66,9 +66,9 @@ enum Backup {
         while !stop() {
             let counts = photos ? await PhotoBackup.shared.step(network: NetworkWatch.shared.allowed, deadline: deadline) : PhotoBackup.Counts()
             report?(counts)
-            let state = await Core.run { Core.state() }
-            // Kept files: done once the computers have had time to say what changed.
-            let keptDone = state.kept.isEmpty || (state.keptBusy == 0 && Date().timeIntervalSince(started) > 20)
+            let (state, sending) = await Core.run { (Core.state(), Core.home().folders.contains { $0.pending > 0 }) }
+            // Kept files (and those added with "+"): done once the computers have had time to say what changed.
+            let keptDone = !sending && (state.kept.isEmpty || (state.keptBusy == 0 && Date().timeIntervalSince(started) > 20))
             if counts.pending == 0 && counts.staged == 0 && keptDone {
                 outcome = .done
                 break
@@ -187,7 +187,7 @@ enum Backup {
         return false
     }
 
-    /// Goes on backing up after the app is left (iOS 26, the user's own tap).
+    /// Goes on sending after the app is left (iOS 26: shown by the system, which the user can stop).
     @discardableResult
     static func continueInBackground() -> Bool {
         #if compiler(>=6.2)
@@ -210,10 +210,11 @@ enum Backup {
                     return
                 }
                 let work = Task {
-                    let outcome = await run(seconds: 3600, stop: { Task.isCancelled }) { counts in
+                    let outcome = await run(seconds: 3600, force: true, stop: { Task.isCancelled }) { counts in
                         task.progress.totalUnitCount = Int64(max(counts.total, 1))
                         task.progress.completedUnitCount = Int64(counts.done)
-                        task.updateTitle(L("intent_title"), subtitle: L("backed_up", counts.done, counts.total))
+                        task.updateTitle(L("intent_title"),
+                                         subtitle: counts.pending > 0 ? L("backed_up", counts.done, counts.total) : L("uploading"))
                     }
                     task.setTaskCompleted(success: outcome == .done)
                 }

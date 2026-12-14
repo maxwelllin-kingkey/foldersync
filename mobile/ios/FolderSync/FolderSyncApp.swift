@@ -68,6 +68,12 @@ final class AppModel: ObservableObject {
     /// A room's QR code link the app was opened with, until handled.
     @Published var opened: String?
     private var poll: Task<Void, Never>?
+    /// Sending went on in the background when the app was last left.
+    private var continued = false
+    private var lastPhase: ScenePhase?
+
+    /// Files on their way: photos, or files of the folders (kept, or added with "+").
+    var busy: Bool { counts.pending > 0 || home.folders.contains { $0.pending > 0 } }
     private var hold: Task<Void, Never>?
 
     init() {
@@ -75,8 +81,11 @@ final class AppModel: ObservableObject {
     }
 
     func phaseChanged(_ phase: ScenePhase) {
+        let previous = lastPhase
+        lastPhase = phase
         switch phase {
         case .active:
+            continued = false
             authorization = PhotoBackup.authorization
             if poll == nil {
                 poll = Task { [weak self] in
@@ -98,15 +107,30 @@ final class AppModel: ObservableObject {
                     }
                 }
             }
+        case .inactive:
+            // Being left with files on their way: they go on (iOS 26 shows
+            // it, and the user can stop it there).
+            if previous == .active && !continued && Backup.canContinue && !state.room.isEmpty && busy {
+                continued = Backup.continueInBackground()
+            }
         case .background:
             poll?.cancel()
             poll = nil
-            // A moment to finish the photo being sent and stop cleanly.
+            // A moment to finish what is being sent (without the above: up
+            // to the half a minute iOS gives), then stop cleanly.
             let finishing = UIApplication.shared.beginBackgroundTask(withName: "stop")
             let stopping = hold
             hold = nil
-            stopping?.cancel()
-            Task {
+            let lingering = !continued && busy
+            Task { [weak self] in
+                if lingering {
+                    for _ in 0..<12 {
+                        try? await Task.sleep(nanoseconds: 2_000_000_000)
+                        let sending = await Core.run { Core.home().folders.contains { $0.pending > 0 } }
+                        if !sending && (self?.counts.pending ?? 0) == 0 { break }
+                    }
+                }
+                stopping?.cancel()
                 await stopping?.value
                 UIApplication.shared.endBackgroundTask(finishing)
             }
