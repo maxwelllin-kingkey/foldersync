@@ -220,7 +220,8 @@ private struct Thumbnail: View {
     }
 
     private func load() async -> UIImage? {
-        if item.dir { return nil }
+        // Pictures of photos, videos and PDFs; other files (text: a white page) show their kind's symbol.
+        if item.dir || !["photo", "film", "doc.richtext"].contains(symbol) { return nil }
         let key = (item.local.isEmpty ? item.thumb : item.local + "|\(item.mtime)") as NSString
         if key.length == 0 { return nil }
         if let cached = Self.cache.object(forKey: key) { return cached }
