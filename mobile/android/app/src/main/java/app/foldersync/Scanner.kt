@@ -110,7 +110,7 @@ fun RoomScanner(onCode: (String) -> Unit, onCancel: () -> Unit, withCode: Boolea
         TextButton(onClick = { typing = true }, modifier = Modifier.testTag("scanner-enter-code")) { Text(t(R.string.enter_code)) }
       }
     }
-    TextButton(onClick = onCancel, modifier = Modifier.testTag("scan-cancel")) { Text(t(R.string.scan_cancel)) }
+    TextButton(onClick = onCancel, modifier = Modifier.testTag("scan-cancel")) { Text(t(if (withCode) R.string.cancel else R.string.scan_cancel)) }
   }
 }
 
