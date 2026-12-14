@@ -50,6 +50,11 @@ xcrun simctl install "$udid" "$app"
 xcrun simctl privacy "$udid" grant all app.foldersync
 xcrun simctl privacy "$udid" grant photos app.foldersync
 
+# The UI test built first: the stand-in computer waits only so long for the phone.
+xcodebuild -quiet -project "$here/FolderSync.xcodeproj" -scheme FolderSync -destination "id=$udid" \
+  -derivedDataPath "$here/build/derived" MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" \
+  build-for-testing > "$out/ui-build.log" 2>&1 || { echo "--- UI test build"; tail -n 40 "$out/ui-build.log"; exit 1; }
+
 # The computer, with a folder of its own the phone keeps a file of.
 mkdir -p "$work/share/docs"
 printf 'notes from the computer\n' > "$work/share/notes.txt"
@@ -71,7 +76,7 @@ status=0
 TEST_RUNNER_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" TEST_RUNNER_FOLDERSYNC_TEST_ROOM="$(cat "$work/room")" \
   xcodebuild -quiet -project "$here/FolderSync.xcodeproj" -scheme FolderSync -destination "id=$udid" \
   -derivedDataPath "$here/build/derived" -resultBundlePath "$out/ui-test.xcresult" \
-  MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test > "$out/ui-test.log" 2>&1 || status=$?
+  MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test-without-building > "$out/ui-test.log" 2>&1 || status=$?
 [ $status -eq 0 ] || { echo "--- UI test"; tail -n 40 "$out/ui-test.log"; }
 kill "$screens" 2>/dev/null || true
 # While the computer is still in the room: the App Store's pictures (build/e2e/store): the app in the room, in several
