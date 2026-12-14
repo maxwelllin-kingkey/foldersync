@@ -344,7 +344,25 @@ func SetPhotoFolders(foldersJSON string) error {
 		sum := sha256.Sum256([]byte(config.DeviceID + "\x00" + key))
 		next = append(next, engine.FolderConfig{ID: "ph" + hex.EncodeToString(sum[:])[:14], Name: name, Path: filepath.Clean(folder.Path), Access: engine.AccessSend})
 	}
-	if sameFolders(sendFolders(config.Folders), next) {
+	before := sendFolders(config.Folders)
+	if sameFolders(before, next) {
+		return nil
+	}
+	// Photo folders only added (photo access given, backing up turned on)
+	// while syncing: added to the running sync, which stopping and starting
+	// again would hold up for a while.
+	if sync := r.Sync(); sync != nil && len(before) == 0 {
+		if err := r.ChangeLive(func(c *app.Config) error {
+			c.Folders = append(withoutSendFolders(c.Folders), next...)
+			return nil
+		}); err != nil {
+			return err
+		}
+		for _, folder := range next {
+			if _, err := sync.UpsertFolder(folder); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
 	return r.Change(func(c *app.Config) error {

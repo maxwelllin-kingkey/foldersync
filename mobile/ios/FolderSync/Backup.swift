@@ -109,9 +109,16 @@ enum Backup {
                 Core.note("in front: " + now)
             }
             if holding && ready != photos {
-                // Backing up turned on or off: the photo folder set again.
-                await release()
-                holding = false
+                // Backing up turned on or off (or photo access given): the
+                // photo folder set again, the sync kept going (stopping and
+                // starting it again takes long).
+                photos = ready
+                let on = photos
+                await Core.run {
+                    let device = Core.state().device
+                    _ = Core.setPhotoFolders(on ? PhotoBackup.shared.folderJSON(device: device) : "[]")
+                }
+                if photos { PhotoBackup.shared.observe() }
             }
             if wanted && !holding {
                 photos = ready
