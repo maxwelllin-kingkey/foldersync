@@ -110,7 +110,7 @@ final class AppModel: ObservableObject {
         case .inactive:
             // Being left with files on their way: they go on (iOS 26 shows
             // it, and the user can stop it there).
-            if previous == .active && !continued && Backup.canContinue && !state.room.isEmpty && busy {
+            if previous == .active && !continued && Backup.canContinue && !(state?.room.isEmpty ?? true) && busy {
                 continued = Backup.continueInBackground()
             }
         case .background:
