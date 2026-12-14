@@ -45,6 +45,7 @@ var (
 	meter    *dataMeter
 	native   *report.Reporter
 	logFile  *os.File
+	appLog   *slog.Logger
 	running  bool
 	openedAt time.Time
 )
@@ -104,6 +105,7 @@ func open(dataDir, deviceName, appVersion string) error {
 	}
 	dir, version = dataDir, appVersion
 	logger := openLog()
+	appLog = logger
 	backup = openBackup(filepath.Join(dataDir, "backed-up.json"))
 	meter = openMeter(filepath.Join(dataDir, "mobile-data.json"))
 	r, err := app.NewRunner(dataDir, backup, logger)
@@ -490,6 +492,17 @@ func SetErrorReports(on bool) error {
 	return report.SetOff(dir, !on)
 }
 
+// Note writes a line of the app's own (Kotlin or Swift) to the log, as the
+// sync's own are (what the app did, for an error report).
+func Note(message string) {
+	mu.Lock()
+	logger := appLog
+	mu.Unlock()
+	if logger != nil {
+		logger.Info("app: " + message)
+	}
+}
+
 // SaveNativeCrash keeps a crash of the app's own (Kotlin or Swift) code; it
 // is sent at the next start. Call it from the uncaught-exception handler.
 func SaveNativeCrash(text string) {
@@ -536,7 +549,7 @@ func closeAll() {
 	if logFile != nil {
 		_ = logFile.Close()
 	}
-	runner, backup, meter, native, logFile, dir = nil, nil, nil, nil, nil, ""
+	runner, backup, meter, native, logFile, appLog, dir = nil, nil, nil, nil, nil, nil, ""
 	// The runtime holds the crash file open (Windows will not remove it).
 	_ = debug.SetCrashOutput(nil, debug.CrashOptions{})
 }

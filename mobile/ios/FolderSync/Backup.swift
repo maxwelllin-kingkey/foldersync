@@ -99,9 +99,15 @@ enum Backup {
     static func foreground(report: @escaping (PhotoBackup.Counts) -> Void) async {
         var holding = false
         var photos = false
+        var noted = ""
         while !Task.isCancelled {
             // In front, in a room: synced (the photos, the kept files, and the room's folders to choose from).
             let wanted = NetworkWatch.shared.allowed
+            let now = "network=\(wanted) ready=\(ready) holding=\(holding) photos=\(photos)"
+            if now != noted {
+                noted = now
+                Core.note("in front: " + now)
+            }
             if holding && ready != photos {
                 // Backing up turned on or off: the photo folder set again.
                 await release()

@@ -123,6 +123,11 @@ enum Core {
         return FoldersyncSetServer(origin, &error) ? nil : message(error)
     }
 
+    /// A line of the app's own to the log (kept with the sync's, for error reports).
+    static func note(_ message: String) {
+        FoldersyncNote(message)
+    }
+
     static func setPhotoFolders(_ json: String) -> String? {
         open()
         var error: NSError?

@@ -71,12 +71,18 @@ final class BackupUITests: XCTestCase {
 
         // A file opens in the app (Quick Look), without being kept.
         file.tap()
-        // Quick Look's own "Done" (the app's screens have none here).
-        let close = app.buttons["完成"]
-        let shown = close.waitForExistence(timeout: 90)
+        // Quick Look shows the file's text, with its own close button
+        // ("完成" before iOS 26, an X named "關閉" since).
+        let text = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "notes from the computer", "notes from the computer")).firstMatch
+        let shown = text.waitForExistence(timeout: 90)
         snap(app, "opened")
         XCTAssertTrue(shown, "the file did not open in the app")
-        if shown { close.tap() }
+        let closers = ["完成", "關閉", "Done", "Close"].map { app.buttons[$0] }
+        if let close = closers.first(where: { $0.exists }) {
+            close.tap()
+        } else {
+            app.swipeDown(velocity: .fast)
+        }
 
         // Kept on the phone: it stays there (e2e.sh looks for it in the app's Documents), the rest of the folder not.
         XCTAssertTrue(file.waitForExistence(timeout: 10))

@@ -266,6 +266,7 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
             }
         }
         last.total = assets.count
+        if full { Core.note("photos looked through: \(assets.count), access \(Self.authorization.rawValue), staged \(ledger.staged.count), wanted \(wanted.count)") }
 
         var stagedBytes = stagingBytes()
         for (asset, resource, key) in wanted {
@@ -298,6 +299,7 @@ final class PhotoBackup: NSObject, PHPhotoLibraryChangeObserver {
             finished.signal()
         }
         if finished.wait(timeout: .now() + 300) == .timedOut || failure != nil {
+            Core.note("a photo could not be copied: \(failure.map { String(describing: $0) } ?? "timed out")")
             try? FileManager.default.removeItem(at: temp)
             return false
         }
