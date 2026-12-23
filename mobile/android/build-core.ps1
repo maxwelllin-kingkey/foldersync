@@ -17,7 +17,8 @@ Push-Location (Join-Path $here "..\..")
 try {
   # -checklinkname=0: pion's Android network-interface workaround (wlynxg/anet)
   # reaches into the standard library, which Go 1.23+ refuses by default.
-  gomobile bind -target="android/arm64,android/arm,android/amd64" -androidapi 29 -ldflags "-s -w -checklinkname=0" `
+  # max-page-size: phones with 16 KB memory pages (Google Play requires it).
+  gomobile bind -target="android/arm64,android/arm,android/amd64" -androidapi 29 -ldflags "-s -w -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384" `
     -o (Join-Path $here "app\libs\foldersync.aar") ./mobile
   if ($LASTEXITCODE -ne 0) { throw "gomobile bind failed" }
 } finally { Pop-Location }

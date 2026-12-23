@@ -80,6 +80,7 @@
   <string name="phone_section">Ponsel ini</string>
   <string name="phone_name">Nama (yang terlihat di komputer)</string>
   <string name="error_reports">Laporkan kesalahan dan crash ke kami secara otomatis (tanpa nama file, kode ruang, atau nama ponsel)</string>
+  <string name="privacy_policy">Kebijakan privasi</string>
   <string name="version">Versi %1$s</string>
   <string name="files_section">File yang disinkronkan dengan komputer</string>
   <string name="files_intro">Pilih file atau folder dari folder komputer untuk disimpan di ponsel; perubahan di kedua sisi disinkronkan.</string>

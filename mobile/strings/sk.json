@@ -78,6 +78,7 @@
   "phone_section": "Tento telefón",
   "phone_name": "Názov (ako ho vidia počítače)",
   "error_reports": "Automaticky nám hlásiť chyby a pády (bez názvov súborov, kódov miestností a názvu telefónu)",
+  "privacy_policy": "Zásady ochrany súkromia",
   "version": "Verzia {0}",
   "files_section": "Súbory synchronizované s počítačmi",
   "files_intro": "Vyberte súbory alebo priečinky z priečinkov počítača, ktoré chcete mať v telefóne; zmeny na oboch stranách sa synchronizujú.",

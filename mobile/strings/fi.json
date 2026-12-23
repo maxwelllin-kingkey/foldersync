@@ -78,6 +78,7 @@
   "phone_section": "Tämä puhelin",
   "phone_name": "Nimi (näkyy tietokoneille)",
   "error_reports": "Ilmoita virheistä ja kaatumisista meille automaattisesti (ilman tiedostonimiä, huonekoodeja tai puhelimen nimeä)",
+  "privacy_policy": "Tietosuojakäytäntö",
   "version": "Versio {0}",
   "files_section": "Tietokoneiden kanssa synkronoidut tiedostot",
   "files_intro": "Valitse tietokoneen kansioista tiedostoja tai kansioita pidettäväksi puhelimessa; muutokset molemmilla puolilla synkronoidaan.",

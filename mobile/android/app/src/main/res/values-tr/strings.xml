@@ -80,6 +80,7 @@
   <string name="phone_section">Bu telefon</string>
   <string name="phone_name">Ad (bilgisayarların gördüğü)</string>
   <string name="error_reports">Hataları ve çökmeleri bize otomatik bildir (dosya adları, oda kodları ve telefon adı olmadan)</string>
+  <string name="privacy_policy">Gizlilik politikası</string>
   <string name="version">Sürüm %1$s</string>
   <string name="files_section">Bilgisayarlarla eşitlenen dosyalar</string>
   <string name="files_intro">Telefonda tutmak için bir bilgisayarın klasörlerinden dosya veya klasör seçin; iki taraftaki değişiklikler eşitlenir.</string>

@@ -20,6 +20,9 @@ android {
     targetSdk = 36
     versionName = appVersion
     versionCode = major * 10000 + minor * 100 + patch
+    // The kinds of phone the sync is built for (build-core.ps1): not 32-bit x86, which
+    // libraries bring code for and where the app would not start.
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     // The copy downloaded from the website (FOLDERSYNC_CHANNEL=website) tells
     // of newer versions there; one from Google Play never does (Play updates it).
     buildConfigField("boolean", "WEBSITE_BUILD", (System.getenv("FOLDERSYNC_CHANNEL") == "website").toString())

@@ -80,6 +80,7 @@
   <string name="phone_section">Αυτό το κινητό</string>
   <string name="phone_name">Όνομα (όπως το βλέπουν οι υπολογιστές)</string>
   <string name="error_reports">Αυτόματη αναφορά σφαλμάτων και κολλημάτων σε εμάς (χωρίς ονόματα αρχείων, κωδικούς δωματίων ή το όνομα του κινητού)</string>
+  <string name="privacy_policy">Πολιτική απορρήτου</string>
   <string name="version">Έκδοση %1$s</string>
   <string name="files_section">Αρχεία συγχρονισμένα με υπολογιστές</string>
   <string name="files_intro">Επιλέξτε αρχεία ή φακέλους από τους φακέλους ενός υπολογιστή για να τα έχετε στο κινητό· οι αλλαγές και στις δύο πλευρές συγχρονίζονται.</string>

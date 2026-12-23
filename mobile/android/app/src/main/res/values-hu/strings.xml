@@ -80,6 +80,7 @@
   <string name="phone_section">Ez a telefon</string>
   <string name="phone_name">Név (ahogy a számítógépek látják)</string>
   <string name="error_reports">Hibák és összeomlások automatikus jelentése nekünk (fájlnevek, szobakódok és a telefon neve nélkül)</string>
+  <string name="privacy_policy">Adatvédelmi irányelvek</string>
   <string name="version">%1$s verzió</string>
   <string name="files_section">Számítógépekkel szinkronizált fájlok</string>
   <string name="files_intro">Válassz fájlokat vagy mappákat egy számítógép mappáiból, hogy a telefonon legyenek; a változások mindkét oldalon szinkronizálódnak.</string>

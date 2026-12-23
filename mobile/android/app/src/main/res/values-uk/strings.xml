@@ -80,6 +80,7 @@
   <string name="phone_section">Цей телефон</string>
   <string name="phone_name">Назва (як її бачать комп\'ютери)</string>
   <string name="error_reports">Автоматично повідомляти нам про помилки та збої (без назв файлів, кодів кімнат і назви телефона)</string>
+  <string name="privacy_policy">Політика конфіденційності</string>
   <string name="version">Версія %1$s</string>
   <string name="files_section">Файли, синхронізовані з комп\'ютерами</string>
   <string name="files_intro">Виберіть файли чи папки з папок комп\'ютера, щоб тримати їх на телефоні; зміни з обох боків синхронізуються.</string>

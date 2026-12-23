@@ -78,6 +78,7 @@
   "phone_section": "Deze telefoon",
   "phone_name": "Naam (zoals computers hem zien)",
   "error_reports": "Fouten en crashes automatisch aan ons melden (zonder bestandsnamen, ruimtecodes of de naam van de telefoon)",
+  "privacy_policy": "Privacybeleid",
   "version": "Versie {0}",
   "files_section": "Bestanden gesynchroniseerd met computers",
   "files_intro": "Kies bestanden of mappen uit de mappen van een computer om op de telefoon te bewaren; wijzigingen aan beide kanten worden gesynchroniseerd.",

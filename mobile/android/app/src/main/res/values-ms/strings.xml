@@ -80,6 +80,7 @@
   <string name="phone_section">Telefon ini</string>
   <string name="phone_name">Nama (seperti yang dilihat oleh komputer)</string>
   <string name="error_reports">Laporkan ralat dan ranap kepada kami secara automatik (tanpa nama fail, kod bilik atau nama telefon)</string>
+  <string name="privacy_policy">Dasar privasi</string>
   <string name="version">Versi %1$s</string>
   <string name="files_section">Fail yang diselaraskan dengan komputer</string>
   <string name="files_intro">Pilih fail atau folder daripada folder komputer untuk disimpan di telefon; perubahan di kedua-dua belah diselaraskan.</string>

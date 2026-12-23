@@ -80,6 +80,7 @@
   <string name="phone_section">הטלפון הזה</string>
   <string name="phone_name">שם (כפי שהמחשבים רואים אותו)</string>
   <string name="error_reports">לדווח לנו אוטומטית על שגיאות וקריסות (בלי שמות קבצים, קודי חדרים או שם הטלפון)</string>
+  <string name="privacy_policy">מדיניות פרטיות</string>
   <string name="version">גרסה %1$s</string>
   <string name="files_section">קבצים מסונכרנים עם מחשבים</string>
   <string name="files_intro">אפשר לבחור קבצים או תיקיות מתיקיות של מחשב כדי לשמור אותם בטלפון; שינויים משני הצדדים מסונכרנים.</string>

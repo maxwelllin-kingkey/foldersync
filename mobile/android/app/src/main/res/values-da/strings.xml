@@ -80,6 +80,7 @@
   <string name="phone_section">Denne telefon</string>
   <string name="phone_name">Navn (som computerne ser det)</string>
   <string name="error_reports">Rapportér fejl og nedbrud til os automatisk (uden filnavne, rumkoder eller telefonens navn)</string>
+  <string name="privacy_policy">Privatlivspolitik</string>
   <string name="version">Version %1$s</string>
   <string name="files_section">Filer synkroniseret med computere</string>
   <string name="files_intro">Vælg filer eller mapper fra en computers mapper, der skal ligge på telefonen; ændringer på begge sider synkroniseres.</string>

@@ -80,6 +80,7 @@
   <string name="phone_section">Ovaj mobitel</string>
   <string name="phone_name">Naziv (kako ga vide računala)</string>
   <string name="error_reports">Automatski nam prijavljuj pogreške i rušenja (bez naziva datoteka, kodova soba i naziva mobitela)</string>
+  <string name="privacy_policy">Pravila o privatnosti</string>
   <string name="version">Verzija %1$s</string>
   <string name="files_section">Datoteke sinkronizirane s računalima</string>
   <string name="files_intro">Odaberite datoteke ili mape iz mapa računala koje želite imati na mobitelu; promjene s obje strane se sinkroniziraju.</string>

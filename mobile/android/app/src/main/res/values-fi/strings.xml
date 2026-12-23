@@ -80,6 +80,7 @@
   <string name="phone_section">Tämä puhelin</string>
   <string name="phone_name">Nimi (näkyy tietokoneille)</string>
   <string name="error_reports">Ilmoita virheistä ja kaatumisista meille automaattisesti (ilman tiedostonimiä, huonekoodeja tai puhelimen nimeä)</string>
+  <string name="privacy_policy">Tietosuojakäytäntö</string>
   <string name="version">Versio %1$s</string>
   <string name="files_section">Tietokoneiden kanssa synkronoidut tiedostot</string>
   <string name="files_intro">Valitse tietokoneen kansioista tiedostoja tai kansioita pidettäväksi puhelimessa; muutokset molemmilla puolilla synkronoidaan.</string>

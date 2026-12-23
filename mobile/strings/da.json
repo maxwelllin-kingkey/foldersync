@@ -78,6 +78,7 @@
   "phone_section": "Denne telefon",
   "phone_name": "Navn (som computerne ser det)",
   "error_reports": "Rapportér fejl og nedbrud til os automatisk (uden filnavne, rumkoder eller telefonens navn)",
+  "privacy_policy": "Privatlivspolitik",
   "version": "Version {0}",
   "files_section": "Filer synkroniseret med computere",
   "files_intro": "Vælg filer eller mapper fra en computers mapper, der skal ligge på telefonen; ændringer på begge sider synkroniseres.",

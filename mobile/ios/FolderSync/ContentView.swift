@@ -394,6 +394,7 @@ private struct AdvancedView: View {
             }
             Section {
                 Text(L("version", model.state?.version ?? "")).foregroundStyle(.secondary)
+                Link(L("privacy_policy"), destination: URL(string: "https://github.com/maxwelllin-kingkey/foldersync/blob/main/PRIVACY.md")!)
             }
             Section {
                 Button(L("disconnect"), role: .destructive) { confirmLeave = true }

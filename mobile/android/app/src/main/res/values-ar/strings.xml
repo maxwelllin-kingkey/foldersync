@@ -80,6 +80,7 @@
   <string name="phone_section">هذا الهاتف</string>
   <string name="phone_name">الاسم (كما تراه الحواسيب)</string>
   <string name="error_reports">إبلاغنا تلقائيًا بالأخطاء والأعطال (من دون أسماء الملفات أو رموز الغرف أو اسم الهاتف)</string>
+  <string name="privacy_policy">سياسة الخصوصية</string>
   <string name="version">الإصدار %1$s</string>
   <string name="files_section">ملفات تتم مزامنتها مع الحواسيب</string>
   <string name="files_intro">اختر ملفات أو مجلدات من مجلدات حاسوب لإبقائها على الهاتف؛ تتم مزامنة التغييرات من الجانبين.</string>

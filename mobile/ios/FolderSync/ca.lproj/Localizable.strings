@@ -78,6 +78,7 @@
 "phone_section" = "Aquest mòbil";
 "phone_name" = "Nom (tal com el veuen els ordinadors)";
 "error_reports" = "Informa'ns automàticament dels errors i les fallades (sense noms de fitxers, codis de sala ni el nom del mòbil)";
+"privacy_policy" = "Política de privadesa";
 "version" = "Versió %1$@";
 "files_section" = "Fitxers sincronitzats amb els ordinadors";
 "files_intro" = "Tria fitxers o carpetes de les carpetes d'un ordinador per tenir-los al mòbil; els canvis de totes dues bandes se sincronitzen.";

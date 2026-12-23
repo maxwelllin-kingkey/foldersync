@@ -80,6 +80,7 @@
   <string name="phone_section">Dieses Handy</string>
   <string name="phone_name">Name (wie ihn die Computer sehen)</string>
   <string name="error_reports">Fehler und Abstürze automatisch an uns melden (ohne Dateinamen, Raumcodes oder Handynamen)</string>
+  <string name="privacy_policy">Datenschutzerklärung</string>
   <string name="version">Version %1$s</string>
   <string name="files_section">Mit Computern synchronisierte Dateien</string>
   <string name="files_intro">Wähle Dateien oder Ordner aus den Ordnern eines Computers, die auf dem Handy bleiben sollen; Änderungen auf beiden Seiten werden synchronisiert.</string>

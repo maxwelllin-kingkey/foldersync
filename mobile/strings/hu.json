@@ -78,6 +78,7 @@
   "phone_section": "Ez a telefon",
   "phone_name": "Név (ahogy a számítógépek látják)",
   "error_reports": "Hibák és összeomlások automatikus jelentése nekünk (fájlnevek, szobakódok és a telefon neve nélkül)",
+  "privacy_policy": "Adatvédelmi irányelvek",
   "version": "{0} verzió",
   "files_section": "Számítógépekkel szinkronizált fájlok",
   "files_intro": "Válassz fájlokat vagy mappákat egy számítógép mappáiból, hogy a telefonon legyenek; a változások mindkét oldalon szinkronizálódnak.",

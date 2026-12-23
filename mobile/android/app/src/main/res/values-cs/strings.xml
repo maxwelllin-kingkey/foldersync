@@ -80,6 +80,7 @@
   <string name="phone_section">Tento telefon</string>
   <string name="phone_name">Název (jak ho vidí počítače)</string>
   <string name="error_reports">Automaticky nám hlásit chyby a pády (bez názvů souborů, kódů místností a názvu telefonu)</string>
+  <string name="privacy_policy">Zásady ochrany soukromí</string>
   <string name="version">Verze %1$s</string>
   <string name="files_section">Soubory synchronizované s počítači</string>
   <string name="files_intro">Vyberte soubory nebo složky ze složek počítače, které chcete mít v telefonu; změny na obou stranách se synchronizují.</string>

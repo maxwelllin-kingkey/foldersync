@@ -78,6 +78,7 @@
 "phone_section" = "Este telemóvel";
 "phone_name" = "Nome (como os computadores veem)";
 "error_reports" = "Informar erros e falhas automaticamente (sem nomes de ficheiros, códigos de sala ou o nome do telemóvel)";
+"privacy_policy" = "Política de privacidade";
 "version" = "Versão %1$@";
 "files_section" = "Ficheiros sincronizados com computadores";
 "files_intro" = "Escolha ficheiros ou pastas das pastas de um computador para manter no telemóvel; mudanças dos dois lados são sincronizadas.";

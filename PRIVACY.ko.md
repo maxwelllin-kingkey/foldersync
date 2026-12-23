@@ -16,7 +16,7 @@ FolderSync는 파일을 서버로 보내거나 서버에 저장하지 않습니�
 
 ## 자동 업데이트
 
-앱은 주기적으로 `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json`을 읽어 새 버전을 확인하고, 다운로드한 파일의 크기와 SHA-256이 일치할 때만 설치합니다.
+앱은 주기적으로 `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json`을 읽어 새 버전을 확인하고, 다운로드한 파일의 크기와 SHA-256이 일치할 때만 설치합니다. 휴대전화 앱은 App Store나 Google Play가 업데이트하며, 앱이 스스로 무엇을 설치하지 않습니다.
 
 ## 내 스토리지
 

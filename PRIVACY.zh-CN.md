@@ -16,7 +16,7 @@ FolderSync 不会把你的文件发送到或存放在任何服务器上。
 
 ## 自动更新
 
-程序会定期读取 `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json` 检查是否有新版本，下载后核对大小与 SHA-256 才会安装。
+程序会定期读取 `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json` 检查是否有新版本，下载后核对大小与 SHA-256 才会安装。手机 App 由 App Store 或 Google Play 更新，不会自己安装任何东西。
 
 ## 你自己的存储空间
 

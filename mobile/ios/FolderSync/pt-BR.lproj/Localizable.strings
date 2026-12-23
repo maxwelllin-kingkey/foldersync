@@ -78,6 +78,7 @@
 "phone_section" = "Este celular";
 "phone_name" = "Nome (como os computadores veem)";
 "error_reports" = "Informar erros e travamentos automaticamente (sem nomes de arquivos, códigos de sala ou o nome do celular)";
+"privacy_policy" = "Política de privacidade";
 "version" = "Versão %1$@";
 "files_section" = "Arquivos sincronizados com computadores";
 "files_intro" = "Escolha arquivos ou pastas das pastas de um computador para manter no celular; mudanças dos dois lados são sincronizadas.";

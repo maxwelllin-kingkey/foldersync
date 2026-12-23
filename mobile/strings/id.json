@@ -78,6 +78,7 @@
   "phone_section": "Ponsel ini",
   "phone_name": "Nama (yang terlihat di komputer)",
   "error_reports": "Laporkan kesalahan dan crash ke kami secara otomatis (tanpa nama file, kode ruang, atau nama ponsel)",
+  "privacy_policy": "Kebijakan privasi",
   "version": "Versi {0}",
   "files_section": "File yang disinkronkan dengan komputer",
   "files_intro": "Pilih file atau folder dari folder komputer untuk disimpan di ponsel; perubahan di kedua sisi disinkronkan.",

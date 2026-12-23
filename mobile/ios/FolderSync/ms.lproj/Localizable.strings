@@ -78,6 +78,7 @@
 "phone_section" = "Telefon ini";
 "phone_name" = "Nama (seperti yang dilihat oleh komputer)";
 "error_reports" = "Laporkan ralat dan ranap kepada kami secara automatik (tanpa nama fail, kod bilik atau nama telefon)";
+"privacy_policy" = "Dasar privasi";
 "version" = "Versi %1$@";
 "files_section" = "Fail yang diselaraskan dengan komputer";
 "files_intro" = "Pilih fail atau folder daripada folder komputer untuk disimpan di telefon; perubahan di kedua-dua belah diselaraskan.";

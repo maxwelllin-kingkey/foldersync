@@ -80,6 +80,7 @@
   <string name="phone_section">このスマホ</string>
   <string name="phone_name">名前（パソコンに表示されます）</string>
   <string name="error_reports">エラーや停止を自動で報告する（ファイル名、ルームコード、スマホの名前は含みません）</string>
+  <string name="privacy_policy">プライバシーポリシー</string>
   <string name="version">バージョン %1$s</string>
   <string name="files_section">パソコンと同期するファイル</string>
   <string name="files_intro">パソコンのフォルダからファイルやフォルダを選んでスマホに置くと、どちらの変更も同期されます。</string>

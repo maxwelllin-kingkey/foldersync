@@ -78,6 +78,7 @@
   "phone_section": "This phone",
   "phone_name": "Name (as computers see it)",
   "error_reports": "Report errors and crashes to us automatically (without file names, room codes or the phone's name)",
+  "privacy_policy": "Privacy policy",
   "version": "Version {0}",
   "files_section": "Files synced with computers",
   "files_intro": "Choose files or folders from a computer's folders to keep on the phone; changes on either side are synced.",

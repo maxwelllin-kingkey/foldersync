@@ -80,6 +80,7 @@
   <string name="phone_section">Este telemóvel</string>
   <string name="phone_name">Nome (como os computadores veem)</string>
   <string name="error_reports">Informar erros e falhas automaticamente (sem nomes de ficheiros, códigos de sala ou o nome do telemóvel)</string>
+  <string name="privacy_policy">Política de privacidade</string>
   <string name="version">Versão %1$s</string>
   <string name="files_section">Ficheiros sincronizados com computadores</string>
   <string name="files_intro">Escolha ficheiros ou pastas das pastas de um computador para manter no telemóvel; mudanças dos dois lados são sincronizadas.</string>

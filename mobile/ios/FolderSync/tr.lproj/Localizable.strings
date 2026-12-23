@@ -78,6 +78,7 @@
 "phone_section" = "Bu telefon";
 "phone_name" = "Ad (bilgisayarların gördüğü)";
 "error_reports" = "Hataları ve çökmeleri bize otomatik bildir (dosya adları, oda kodları ve telefon adı olmadan)";
+"privacy_policy" = "Gizlilik politikası";
 "version" = "Sürüm %1$@";
 "files_section" = "Bilgisayarlarla eşitlenen dosyalar";
 "files_intro" = "Telefonda tutmak için bir bilgisayarın klasörlerinden dosya veya klasör seçin; iki taraftaki değişiklikler eşitlenir.";

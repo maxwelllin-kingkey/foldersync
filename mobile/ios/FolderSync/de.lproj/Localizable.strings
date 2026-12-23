@@ -78,6 +78,7 @@
 "phone_section" = "Dieses Handy";
 "phone_name" = "Name (wie ihn die Computer sehen)";
 "error_reports" = "Fehler und Abstürze automatisch an uns melden (ohne Dateinamen, Raumcodes oder Handynamen)";
+"privacy_policy" = "Datenschutzerklärung";
 "version" = "Version %1$@";
 "files_section" = "Mit Computern synchronisierte Dateien";
 "files_intro" = "Wähle Dateien oder Ordner aus den Ordnern eines Computers, die auf dem Handy bleiben sollen; Änderungen auf beiden Seiten werden synchronisiert.";

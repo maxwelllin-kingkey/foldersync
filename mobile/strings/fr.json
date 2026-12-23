@@ -78,6 +78,7 @@
   "phone_section": "Ce téléphone",
   "phone_name": "Nom (vu par les ordinateurs)",
   "error_reports": "Nous signaler automatiquement les erreurs et plantages (sans noms de fichiers, codes de salon ni nom du téléphone)",
+  "privacy_policy": "Politique de confidentialité",
   "version": "Version {0}",
   "files_section": "Fichiers synchronisés avec les ordinateurs",
   "files_intro": "Choisissez des fichiers ou dossiers dans les dossiers d'un ordinateur pour les garder sur le téléphone ; les modifications des deux côtés sont synchronisées.",

@@ -80,6 +80,7 @@
   <string name="phone_section">โทรศัพท์เครื่องนี้</string>
   <string name="phone_name">ชื่อ (ที่คอมพิวเตอร์เห็น)</string>
   <string name="error_reports">รายงานข้อผิดพลาดและการหยุดทำงานให้เราโดยอัตโนมัติ (ไม่รวมชื่อไฟล์ รหัสห้อง และชื่อโทรศัพท์)</string>
+  <string name="privacy_policy">นโยบายความเป็นส่วนตัว</string>
   <string name="version">เวอร์ชัน %1$s</string>
   <string name="files_section">ไฟล์ที่ซิงค์กับคอมพิวเตอร์</string>
   <string name="files_intro">เลือกไฟล์หรือโฟลเดอร์จากโฟลเดอร์ของคอมพิวเตอร์มาเก็บไว้ในโทรศัพท์ การเปลี่ยนแปลงทั้งสองฝั่งจะซิงค์กัน</string>

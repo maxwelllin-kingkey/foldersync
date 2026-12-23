@@ -80,6 +80,7 @@
   <string name="phone_section">這支手機</string>
   <string name="phone_name">名稱（電腦上看到的）</string>
   <string name="error_reports">出錯或停止運作時自動回報給我們（不含檔名、房間代碼與手機名稱）</string>
+  <string name="privacy_policy">隱私權政策</string>
   <string name="version">版本 %1$s</string>
   <string name="files_section">和電腦同步的檔案</string>
   <string name="files_intro">選擇電腦資料夾裡的檔案或資料夾，放在手機上，兩邊修改都會同步。</string>

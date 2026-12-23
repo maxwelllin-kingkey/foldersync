@@ -78,6 +78,7 @@
 "phone_section" = "Ovaj mobitel";
 "phone_name" = "Naziv (kako ga vide računala)";
 "error_reports" = "Automatski nam prijavljuj pogreške i rušenja (bez naziva datoteka, kodova soba i naziva mobitela)";
+"privacy_policy" = "Pravila o privatnosti";
 "version" = "Verzija %1$@";
 "files_section" = "Datoteke sinkronizirane s računalima";
 "files_intro" = "Odaberite datoteke ili mape iz mapa računala koje želite imati na mobitelu; promjene s obje strane se sinkroniziraju.";

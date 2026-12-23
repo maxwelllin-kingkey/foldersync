@@ -22,6 +22,10 @@ object Prefs {
   fun askedPhotos(context: Context) = prefs(context).getBoolean("askedPhotos", false)
   fun setAskedPhotos(context: Context) = prefs(context).edit().putBoolean("askedPhotos", true).apply()
 
+  /** Asked once to allow notifications; whatever the answer, never again. */
+  fun askedNotifications(context: Context) = prefs(context).getBoolean("askedNotifications", false)
+  fun setAskedNotifications(context: Context) = prefs(context).edit().putBoolean("askedNotifications", true).apply()
+
   /**
    * Before 0.10, photos could be sent "only those I pick": that is "+" now,
    * so whoever chose it does not get every photo sent by themselves (the

@@ -80,6 +80,7 @@
   <string name="phone_section">Deze telefoon</string>
   <string name="phone_name">Naam (zoals computers hem zien)</string>
   <string name="error_reports">Fouten en crashes automatisch aan ons melden (zonder bestandsnamen, ruimtecodes of de naam van de telefoon)</string>
+  <string name="privacy_policy">Privacybeleid</string>
   <string name="version">Versie %1$s</string>
   <string name="files_section">Bestanden gesynchroniseerd met computers</string>
   <string name="files_intro">Kies bestanden of mappen uit de mappen van een computer om op de telefoon te bewaren; wijzigingen aan beide kanten worden gesynchroniseerd.</string>

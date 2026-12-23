@@ -78,6 +78,7 @@
   "phone_section": "Este móvil",
   "phone_name": "Nombre (como lo ven los ordenadores)",
   "error_reports": "Informarnos automáticamente de errores y cierres (sin nombres de archivo, códigos de sala ni el nombre del móvil)",
+  "privacy_policy": "Política de privacidad",
   "version": "Versión {0}",
   "files_section": "Archivos sincronizados con ordenadores",
   "files_intro": "Elige archivos o carpetas de las carpetas de un ordenador para tenerlos en el móvil; los cambios de cualquier lado se sincronizan.",

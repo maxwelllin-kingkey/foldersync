@@ -80,6 +80,7 @@
   <string name="phone_section">Ce téléphone</string>
   <string name="phone_name">Nom (vu par les ordinateurs)</string>
   <string name="error_reports">Nous signaler automatiquement les erreurs et plantages (sans noms de fichiers, codes de salon ni nom du téléphone)</string>
+  <string name="privacy_policy">Politique de confidentialité</string>
   <string name="version">Version %1$s</string>
   <string name="files_section">Fichiers synchronisés avec les ordinateurs</string>
   <string name="files_intro">Choisissez des fichiers ou dossiers dans les dossiers d\'un ordinateur pour les garder sur le téléphone ; les modifications des deux côtés sont synchronisées.</string>

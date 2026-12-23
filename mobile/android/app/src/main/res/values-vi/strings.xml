@@ -80,6 +80,7 @@
   <string name="phone_section">Điện thoại này</string>
   <string name="phone_name">Tên (hiển thị trên máy tính)</string>
   <string name="error_reports">Tự động báo lỗi và sự cố cho chúng tôi (không gồm tên tệp, mã phòng và tên điện thoại)</string>
+  <string name="privacy_policy">Chính sách quyền riêng tư</string>
   <string name="version">Phiên bản %1$s</string>
   <string name="files_section">Tệp đồng bộ với máy tính</string>
   <string name="files_intro">Chọn tệp hoặc thư mục từ các thư mục trên máy tính để giữ trên điện thoại; thay đổi ở cả hai bên đều được đồng bộ.</string>

@@ -78,6 +78,7 @@
 "phone_section" = "這支手機";
 "phone_name" = "名稱（電腦上看到的）";
 "error_reports" = "出錯或停止運作時自動回報給我們（不含檔名、房間代碼與手機名稱）";
+"privacy_policy" = "隱私權政策";
 "version" = "版本 %1$@";
 "files_section" = "和電腦同步的檔案";
 "files_intro" = "選擇電腦資料夾裡的檔案或資料夾，放在手機上，兩邊修改都會同步。";

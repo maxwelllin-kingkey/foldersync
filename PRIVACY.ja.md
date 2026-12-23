@@ -16,7 +16,7 @@ FolderSync があなたのファイルをサーバーに送ったり、保存し
 
 ## 自動更新
 
-アプリは定期的に `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json` を読み込んで新しいバージョンを確認し、ダウンロードしたファイルのサイズと SHA-256 が一致した場合にのみインストールします。
+アプリは定期的に `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json` を読み込んで新しいバージョンを確認し、ダウンロードしたファイルのサイズと SHA-256 が一致した場合にのみインストールします。スマートフォン版は App Store または Google Play が更新し、アプリ自身が何かをインストールすることはありません。
 
 ## 自分のストレージ
 

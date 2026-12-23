@@ -78,6 +78,7 @@
 "phone_section" = "이 휴대폰";
 "phone_name" = "이름(컴퓨터에 표시됨)";
 "error_reports" = "오류나 중단을 자동으로 보고(파일 이름, 방 코드, 휴대폰 이름 제외)";
+"privacy_policy" = "개인정보처리방침";
 "version" = "버전 %1$@";
 "files_section" = "컴퓨터와 동기화하는 파일";
 "files_intro" = "컴퓨터 폴더의 파일이나 폴더를 골라 휴대폰에 두면 양쪽의 변경이 모두 동기화됩니다.";

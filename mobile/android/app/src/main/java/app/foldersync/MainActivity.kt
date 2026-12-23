@@ -78,7 +78,7 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
   /** This screen holds the sync (in front, backing up can work); on [Core.serial] only. */
-  private var syncing = false
+  @Volatile private var syncing = false
   @Volatile private var visible = false
   private val networkWatch = object : ConnectivityManager.NetworkCallback() {
     override fun onAvailable(network: AndroidNetwork) = runOnUiThread { refresh() }
@@ -124,9 +124,13 @@ class MainActivity : ComponentActivity() {
   override fun onStop() {
     visible = false
     runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkWatch) }
-    // Files still on their way go on after the app is left.
-    Core.later {
-      if (syncing && Network.allowed(this) && Backup.busy()) Backup.continueNow(this)
+    // Files still on their way go on after the app is left: at once when the
+    // last look says so, or just after "Sync all photos" (not counted yet).
+    // The system lets a notification take over only for seconds from here.
+    if (syncing && Network.allowed(this)) {
+      val fresh = System.currentTimeMillis() - changedAt < 60_000 && Photos.anything(this)
+      if (fresh || Core.last.pending > 0 || Core.last.keptBusy > 0) Backup.continueNow(this)
+      else Core.later { if (Backup.busy()) Backup.continueNow(this) }
     }
     refresh()
     super.onStop()
@@ -148,23 +152,34 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  /** When the settings last changed. */
+  @Volatile private var changedAt = 0L
+
   /** The settings changed: the folders, the background runs, this screen's sync. */
-  fun settingsChanged() = Core.later {
-    Photos.apply(this)
-    Backup.schedule(this)
-    refreshNow()
+  fun settingsChanged() {
+    changedAt = System.currentTimeMillis()
+    Core.later {
+      Photos.apply(this)
+      Backup.schedule(this)
+      refreshNow()
+    }
   }
 
   fun open(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
-  /** Asks for the photos (and where they were taken), then applies the settings. */
-  var askPhotos: () -> Unit = {}
+  /** Asks for permissions, then applies the settings. */
+  var ask: (Array<String>) -> Unit = {}
+
+  /** Asks for the photos (and where they were taken). */
+  fun askPhotos() = ask(Photos.permissions())
 
   /** "+" > sync all photos: every photo goes to the computer, new ones too. */
   fun syncAllPhotos() {
     Prefs.setAskedPhotos(this)
     Prefs.setBackup(this, true)
-    if (Photos.access(this) != Photos.Access.Full) askPhotos()
+    // Together, one after the other; the notifications only the first time.
+    val wanted = (if (Photos.access(this) != Photos.Access.Full) Photos.permissions() else emptyArray()) + Backup.askNotifications(this)
+    if (wanted.isNotEmpty()) ask(wanted)
     settingsChanged()
     Toast.makeText(this, t(R.string.photos_syncing), Toast.LENGTH_LONG).show()
   }
@@ -173,6 +188,7 @@ class MainActivity : ComponentActivity() {
     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 }
 
+private const val PRIVACY = "https://github.com/maxwelllin-kingkey/foldersync/blob/main/PRIVACY.md"
 /** The app on the website (the copy from there updates from there). */
 private const val WEBSITE_APK = "https://streaming-cdn.ewin888.com/downloads/FolderSync.apk"
 
@@ -200,7 +216,7 @@ private fun Screen(activity: MainActivity) {
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
     activity.settingsChanged()
   }
-  activity.askPhotos = { ask.launch(Photos.permissions()) }
+  activity.ask = { ask.launch(it) }
   LaunchedEffect(Unit) {
     while (true) {
       val state = withContext(Dispatchers.IO) { look() }
@@ -462,6 +478,10 @@ private fun AdvancedPage(activity: MainActivity, state: PhoneState, left: () -> 
     Text(t(R.string.battery_note), style = MaterialTheme.typography.bodySmall)
     if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     Text(t(R.string.version, state.version), style = MaterialTheme.typography.bodySmall)
+    Text(
+      t(R.string.privacy_policy),
+      Modifier.fillMaxWidth().clickable { runCatching { activity.open(PRIVACY) } }.padding(vertical = 8.dp).testTag("privacy"),
+    )
     HorizontalDivider()
     TextButton(onClick = { leaving = true }, modifier = Modifier.testTag("disconnect")) {
       Text(t(R.string.disconnect), color = MaterialTheme.colorScheme.error)

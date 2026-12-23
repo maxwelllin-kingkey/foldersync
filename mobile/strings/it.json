@@ -78,6 +78,7 @@
   "phone_section": "Questo telefono",
   "phone_name": "Nome (come lo vedono i computer)",
   "error_reports": "Segnalaci automaticamente errori e arresti (senza nomi di file, codici stanza o nome del telefono)",
+  "privacy_policy": "Informativa sulla privacy",
   "version": "Versione {0}",
   "files_section": "File sincronizzati con i computer",
   "files_intro": "Scegli file o cartelle dalle cartelle di un computer da tenere sul telefono; le modifiche da entrambe le parti vengono sincronizzate.",

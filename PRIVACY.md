@@ -24,7 +24,8 @@ cannot read.
 
 The app regularly reads
 `https://streaming-cdn.ewin888.com/downloads/foldersync-manifest.json` to check
-for a new version, and installs a download only after its size and SHA-256 match.
+for a new version, and installs a download only after its size and SHA-256 match. The phone apps are updated by the
+App Store or Google Play and never install anything themselves.
 
 ## Your own storage
 

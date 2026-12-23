@@ -78,6 +78,7 @@
 "phone_section" = "Tento telefon";
 "phone_name" = "Název (jak ho vidí počítače)";
 "error_reports" = "Automaticky nám hlásit chyby a pády (bez názvů souborů, kódů místností a názvu telefonu)";
+"privacy_policy" = "Zásady ochrany soukromí";
 "version" = "Verze %1$@";
 "files_section" = "Soubory synchronizované s počítači";
 "files_intro" = "Vyberte soubory nebo složky ze složek počítače, které chcete mít v telefonu; změny na obou stranách se synchronizují.";

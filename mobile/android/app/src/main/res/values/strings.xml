@@ -81,6 +81,7 @@
   <string name="phone_section">This phone</string>
   <string name="phone_name">Name (as computers see it)</string>
   <string name="error_reports">Report errors and crashes to us automatically (without file names, room codes or the phone\'s name)</string>
+  <string name="privacy_policy">Privacy policy</string>
   <string name="version">Version %1$s</string>
   <string name="files_section">Files synced with computers</string>
   <string name="files_intro">Choose files or folders from a computer\'s folders to keep on the phone; changes on either side are synced.</string>

@@ -80,6 +80,7 @@
   <string name="phone_section">Este celular</string>
   <string name="phone_name">Nome (como os computadores veem)</string>
   <string name="error_reports">Informar erros e travamentos automaticamente (sem nomes de arquivos, códigos de sala ou o nome do celular)</string>
+  <string name="privacy_policy">Política de privacidade</string>
   <string name="version">Versão %1$s</string>
   <string name="files_section">Arquivos sincronizados com computadores</string>
   <string name="files_intro">Escolha arquivos ou pastas das pastas de um computador para manter no celular; mudanças dos dois lados são sincronizadas.</string>

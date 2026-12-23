@@ -78,6 +78,7 @@
 "phone_section" = "Ten telefon";
 "phone_name" = "Nazwa (widoczna na komputerach)";
 "error_reports" = "Automatycznie zgłaszaj nam błędy i awarie (bez nazw plików, kodów pokoi i nazwy telefonu)";
+"privacy_policy" = "Polityka prywatności";
 "version" = "Wersja %1$@";
 "files_section" = "Pliki synchronizowane z komputerami";
 "files_intro" = "Wybierz pliki lub foldery z folderów komputera, aby trzymać je na telefonie; zmiany po obu stronach są synchronizowane.";

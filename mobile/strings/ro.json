@@ -78,6 +78,7 @@
   "phone_section": "Acest telefon",
   "phone_name": "Nume (așa cum îl văd calculatoarele)",
   "error_reports": "Raportează-ne automat erorile și blocările (fără nume de fișiere, coduri de cameră sau numele telefonului)",
+  "privacy_policy": "Politica de confidențialitate",
   "version": "Versiunea {0}",
   "files_section": "Fișiere sincronizate cu calculatoarele",
   "files_intro": "Alege fișiere sau dosare din dosarele unui calculator pe care să le ții pe telefon; modificările din ambele părți se sincronizează.",

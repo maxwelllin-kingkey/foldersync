@@ -80,6 +80,7 @@
   <string name="phone_section">Este móvil</string>
   <string name="phone_name">Nombre (como lo ven los ordenadores)</string>
   <string name="error_reports">Informarnos automáticamente de errores y cierres (sin nombres de archivo, códigos de sala ni el nombre del móvil)</string>
+  <string name="privacy_policy">Política de privacidad</string>
   <string name="version">Versión %1$s</string>
   <string name="files_section">Archivos sincronizados con ordenadores</string>
   <string name="files_intro">Elige archivos o carpetas de las carpetas de un ordenador para tenerlos en el móvil; los cambios de cualquier lado se sincronizan.</string>

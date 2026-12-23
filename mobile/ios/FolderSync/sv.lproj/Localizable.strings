@@ -78,6 +78,7 @@
 "phone_section" = "Den här telefonen";
 "phone_name" = "Namn (så som datorer ser det)";
 "error_reports" = "Rapportera fel och krascher till oss automatiskt (utan filnamn, rumskoder eller telefonens namn)";
+"privacy_policy" = "Integritetspolicy";
 "version" = "Version %1$@";
 "files_section" = "Filer synkade med datorer";
 "files_intro" = "Välj filer eller mappar från en dators mappar att ha på telefonen; ändringar på båda sidor synkas.";

@@ -78,6 +78,7 @@
   "phone_section": "这台手机",
   "phone_name": "名称（电脑上看到的）",
   "error_reports": "出错或停止运行时自动报告给我们（不含文件名、房间代码和手机名称）",
+  "privacy_policy": "隐私政策",
   "version": "版本 {0}",
   "files_section": "和电脑同步的文件",
   "files_intro": "选择电脑文件夹里的文件或文件夹放在手机上，两边的修改都会同步。",
