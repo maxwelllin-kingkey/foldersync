@@ -73,10 +73,20 @@ mkdir -p "$out/screens"
 ( n=0; while sleep 4; do n=$((n + 1)); xcrun simctl io "$udid" screenshot "$out/screens/$(printf %03d $n).png" >/dev/null 2>&1 || true; done ) &
 screens=$!
 status=0
-TEST_RUNNER_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" TEST_RUNNER_FOLDERSYNC_TEST_ROOM="$(cat "$work/room")" \
-  xcodebuild -quiet -project "$here/FolderSync.xcodeproj" -scheme FolderSync -destination "id=$udid" \
-  -derivedDataPath "$here/build/derived" -resultBundlePath "$out/ui-test.xcresult" \
-  MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test-without-building > "$out/ui-test.log" 2>&1 || status=$?
+ui_test() {
+  rm -rf "$out/ui-test.xcresult"
+  TEST_RUNNER_FOLDERSYNC_TEST_ORIGIN="$(cat "$work/origin")" TEST_RUNNER_FOLDERSYNC_TEST_ROOM="$(cat "$work/room")" \
+    xcodebuild -quiet -project "$here/FolderSync.xcodeproj" -scheme FolderSync -destination "id=$udid" \
+    -derivedDataPath "$here/build/derived" -resultBundlePath "$out/ui-test.xcresult" \
+    MARKETING_VERSION="$(tr -d '[:space:]' < "$sync/VERSION")" test-without-building > "$out/ui-test.log" 2>&1
+}
+ui_test || status=$?
+# On a slow Mac the test's own process can be ended before any test starts: only that is tried again.
+if [ $status -ne 0 ] && grep -q "before starting test execution" "$out/ui-test.log"; then
+  echo "the UI test never started; once more"
+  status=0
+  ui_test || status=$?
+fi
 [ $status -eq 0 ] || { echo "--- UI test"; tail -n 40 "$out/ui-test.log"; }
 kill "$screens" 2>/dev/null || true
 # While the computer is still in the room: the App Store's pictures (build/e2e/store): the app in the room, in several
