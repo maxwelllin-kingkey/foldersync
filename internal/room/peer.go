@@ -18,6 +18,8 @@ const (
 	// bulkHigh / bulkLow: the bulk channel pauses above 4 MiB queued and resumes below 1 MiB (§8.2).
 	bulkHigh = 4 << 20
 	bulkLow  = 1 << 20
+	// maxEarly: control packets kept until the other side's hello.
+	maxEarly = 64
 )
 
 // Hello is a member's handshake (§6.2).
@@ -55,6 +57,8 @@ type Peer struct {
 	closed    bool
 	ready     bool
 	readyOnce sync.Once
+	// early: control packets that came before the other side's hello.
+	early [][]byte
 	// The tunnel (tunnel.go): open, and the keys for it.
 	tunnel     *tunnel
 	tunnelKeys tunnelKeys
@@ -200,10 +204,19 @@ func (p *Peer) open(servers []webrtc.ICEServer) error {
 		_ = old.Close()
 	}
 
-	control.OnOpen(func() {
-		_ = p.SendControl(Hello{T: "hello", Protocol: pcp.Protocol, V: pcp.Version, App: pcp.App, Caps: p.room.config.Caps})
-	})
+	// The hello goes before anything else: OnOpen runs beside the reading, so
+	// the other side's hello can be read, and answered with this side's
+	// folders, before OnOpen's turn comes.
+	var hello sync.Once
+	sayHello := func() {
+		hello.Do(func() {
+			data := mustJSON(Hello{T: "hello", Protocol: pcp.Protocol, V: pcp.Version, App: pcp.App, Caps: p.room.config.Caps})
+			_ = control.SendText(string(data))
+		})
+	}
+	control.OnOpen(sayHello)
 	control.OnMessage(func(message webrtc.DataChannelMessage) {
+		sayHello()
 		if message.IsString {
 			p.onControlMessage(message.Data)
 		}
@@ -250,10 +263,27 @@ func (p *Peer) onControlMessage(data []byte) {
 		}
 		p.mu.Lock()
 		p.Hello = &hello
+		early := p.early
+		p.early = nil
 		p.mu.Unlock()
 		p.readyOnce.Do(func() { p.room.peerReady(p) })
+		for _, packet := range early {
+			p.onControlMessage(packet)
+		}
 		return
 	}
+	// Versions up to 0.10.2 can send their folders just before their hello:
+	// kept until it comes. Dropped, the other side's files were never asked
+	// for, although both sides showed as connected.
+	p.mu.Lock()
+	if p.Hello == nil {
+		if len(p.early) < maxEarly {
+			p.early = append(p.early, append([]byte(nil), data...))
+		}
+		p.mu.Unlock()
+		return
+	}
+	p.mu.Unlock()
 	p.room.handler.OnControl(p, head.T, data)
 }
 
