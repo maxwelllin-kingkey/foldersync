@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -141,7 +142,9 @@ private fun CameraPreview(onCode: (String) -> Unit) {
   val lifecycle = LocalLifecycleOwner.current
   val done = remember { AtomicBoolean(false) }
   val analyzer = remember { Executors.newSingleThreadExecutor() }
-  val preview = remember { PreviewView(context) }
+  // The picture is larger than its square: cut to it (a texture can be, a surface
+  // cannot), or it covers the text above and the button below.
+  val preview = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
   DisposableEffect(lifecycle) {
     val future = ProcessCameraProvider.getInstance(context)
     future.addListener({
@@ -168,7 +171,7 @@ private fun CameraPreview(onCode: (String) -> Unit) {
       analyzer.shutdown()
     }
   }
-  AndroidView({ preview }, Modifier.fillMaxWidth().aspectRatio(1f).testTag("scanner"))
+  AndroidView({ preview }, Modifier.fillMaxWidth().aspectRatio(1f).clipToBounds().testTag("scanner"))
 }
 
 /** The QR code in a camera frame's brightness (its Y plane), or null. */

@@ -73,5 +73,9 @@ dependencies {
   implementation("androidx.camera:camera-lifecycle:1.5.1")
   implementation("androidx.camera:camera-view:1.5.1")
   implementation("com.google.zxing:core:3.5.3")
+  constraints {
+    // Brought in by another library as 1.1.0, which Google Play reports as outdated.
+    implementation("androidx.fragment:fragment:1.8.9")
+  }
   testImplementation("junit:junit:4.13.2")
 }
