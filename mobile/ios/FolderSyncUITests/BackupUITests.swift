@@ -52,6 +52,9 @@ final class BackupUITests: XCTestCase {
         let deadline = Date().addingTimeInterval(420)
         var last = ""
         while Date() < deadline {
+            // On a slow Mac iOS asks later than the waits above.
+            let late = springboard.buttons["Allow Full Access"]
+            if late.exists { late.tap() }
             if photos.exists {
                 last = photos.label
                 if last.contains("都已傳到電腦") { break }
