@@ -2,13 +2,20 @@
 
 **English** · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-Free, serverless file sync and sharing for Windows, Mac and Linux. Choose folders, enter the
-same room code on each computer, and they stay the same. Files go directly from
+Free peer-to-peer file sync and sharing for Windows, Mac, Linux, Android and
+iPhone. Choose folders, enter the same room code on each device, and they stay
+the same; phones also back up their new photos to your computers. Files go directly from
 one computer to another over an encrypted connection and are never stored on a
 server. Any file can become a share link that opens in a browser.
 
 [Download and product page](https://streaming-cdn.ewin888.com/products/foldersync) ·
-[Web version](https://streaming-cdn.ewin888.com/foldersync)
+[Web version](https://streaming-cdn.ewin888.com/foldersync) ·
+[Google Play](https://play.google.com/store/apps/details?id=app.foldersync) ·
+[App Store](https://apps.apple.com/app/id6843937914) ·
+[Releases](https://github.com/maxwelllin-kingkey/foldersync/releases)
+
+How it compares with Syncthing and a cloud drive, limits included:
+[FolderSync vs Syncthing vs Dropbox](https://streaming-cdn.ewin888.com/guides/foldersync-vs-syncthing-dropbox).
 
 ## Features
 
@@ -33,7 +40,12 @@ server. Any file can become a share link that opens in a browser.
   Design: [docs/FOLDER_SYNC.md](docs/FOLDER_SYNC.md).
   Traditional Chinese versions: [protocol](docs/PEER_CHANNEL_PROTOCOL.zh-TW.md),
   [design](docs/FOLDER_SYNC.zh-TW.md).
-- The app's interface is currently in Traditional Chinese.
+- The desktop app's settings are currently in Traditional Chinese only. The
+  phone apps come in more than 30 languages, the web version in English and
+  Chinese.
+- Devices find each other through the service at `streaming-cdn.ewin888.com`,
+  run by the makers of [Streaming CDN](https://streaming-cdn.ewin888.com/),
+  low-latency live streaming to browsers over the same WebRTC technology.
 
 ## Building
 
