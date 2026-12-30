@@ -91,7 +91,9 @@ func (e Entry) Valid() error {
 }
 
 // ConflictPath names the copy that keeps the losing side of a conflict:
-// "report (衝突 Laptop 2026-11-29 1530).docx".
+// "report (conflict Laptop 2026-11-29 1530).docx". Every device must make the
+// same name, so its language comes from the names themselves: 衝突 when the
+// file's path or the device's name has Chinese characters.
 func ConflictPath(original, device string, at time.Time) string {
 	dir, file := path.Split(original)
 	ext := path.Ext(file)
@@ -108,5 +110,9 @@ func ConflictPath(original, device string, at time.Time) string {
 	if len(device) > 32 {
 		device = device[:32]
 	}
-	return dir + fmt.Sprintf("%s (衝突 %s %s)%s", stem, strings.TrimSpace(device), at.Format("2006-01-02 1504"), ext)
+	word := "conflict"
+	if strings.ContainsFunc(original+device, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		word = "衝突"
+	}
+	return dir + fmt.Sprintf("%s (%s %s %s)%s", stem, word, strings.TrimSpace(device), at.Format("2006-01-02 1504"), ext)
 }

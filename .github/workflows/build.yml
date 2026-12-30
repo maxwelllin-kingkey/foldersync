@@ -19,11 +19,26 @@ jobs:
           go-version-file: go.mod
       - name: Build
         shell: pwsh
-        run: ./scripts/build.ps1
+        env:
+          FOLDERSYNC_SNAPSHOTS: ${{ runner.temp }}\windows
+        run: |
+          New-Item -ItemType Directory -Force $env:FOLDERSYNC_SNAPSHOTS | Out-Null
+          ./scripts/build.ps1
+      # The settings window in every language, as this system draws it.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FolderSync-windows
+          path: ${{ runner.temp }}/windows
       - uses: actions/upload-artifact@v4
         with:
           name: FolderSync
           path: dist/FolderSync.exe
+      # The installer, over the version the website offers now: one FolderSync
+      # is left, the new one; removing it leaves none.
+      - name: Installer
+        shell: pwsh
+        run: ./installer/msi-check.ps1
 
   # The Mac and Linux programs, tested on their own systems.
   unix:

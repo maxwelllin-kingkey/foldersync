@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"streaming-cdn-sync/internal/app"
-	"streaming-cdn-sync/internal/netcheck"
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/win"
 )
@@ -37,7 +37,7 @@ func (s *Settings) Show(tab int) {
 	if s.window == nil {
 		w, err := s.build()
 		if err != nil {
-			win.Message(product.Name, "設定視窗無法開啟："+err.Error())
+			win.Message(product.Name, lang.T("window_failed", err))
 			return
 		}
 		s.window = w
@@ -64,8 +64,10 @@ type window struct {
 	w     *win.Window
 	nav   *win.Control
 	title *win.Control
-	pages [5][]*win.Control
-	busy  bool
+	// sections are the navigation's entries, in tab order.
+	sections []string
+	pages    [5][]*win.Control
+	busy     bool
 
 	// general
 	deviceName, renameDevice                         *win.Control
@@ -104,50 +106,51 @@ type window struct {
 }
 
 func (s *Settings) build() (*window, error) {
-	w, err := win.NewWindow(product.Name+" 設定", 900, 640, s.icon)
+	w, err := win.NewWindow(lang.T("settings_title", product.Name), 960, 720, s.icon)
 	if err != nil {
 		return nil, err
 	}
 	v := &window{s: s, w: w}
-	v.nav = w.Nav(sections)
-	v.title = w.Large(sections[0])
+	v.sections = []string{lang.T("tab_general"), lang.T("synced_folders"), lang.T("share_links"), lang.T("cloud_storage"), lang.T("tab_connections")}
+	v.nav = w.Nav(v.sections)
+	v.title = w.Large(v.sections[0])
 	page := func(index int, controls ...*win.Control) {
 		v.pages[index] = append(v.pages[index], controls...)
 	}
 
 	// ---- general
-	v.deviceHead = w.Heading("這台電腦")
-	v.nameLabel = w.Label("名稱")
+	v.deviceHead = w.Heading(lang.T("this_computer"))
+	v.nameLabel = w.Label(lang.T("name"))
 	v.deviceName = w.Edit(false, false)
-	v.renameDevice = w.Button("更名", func() {
+	v.renameDevice = w.Button(lang.T("rename"), func() {
 		v.run("api/device", app.Request{Name: v.deviceName.Text()}, "")
 	})
-	v.roomHeading = w.Heading("房間")
-	v.roomIntro = w.Label("同一個房間代碼的電腦會互相同步。第一台電腦建立房間，其他電腦輸入同一個代碼加入。")
-	v.createRoom = w.Button("建立新房間", func() { v.run("api/room", app.Request{Create: true}, "") })
-	v.joinLabel = w.Label("或輸入房間代碼加入：")
+	v.roomHeading = w.Heading(lang.T("room"))
+	v.roomIntro = w.Label(lang.T("room_intro"))
+	v.createRoom = w.Button(lang.T("create_room"), func() { v.run("api/room", app.Request{Create: true}, "") })
+	v.joinLabel = w.Label(lang.T("or_join_with_code"))
 	v.roomInput = w.Edit(false, false)
-	v.joinRoom = w.Button("加入", func() { v.run("api/room", app.Request{Room: v.roomInput.Text()}, "") })
+	v.joinRoom = w.Button(lang.T("join"), func() { v.run("api/room", app.Request{Room: v.roomInput.Text()}, "") })
 	v.roomCode = w.Large("")
-	v.copyCode = w.Button("複製代碼", func() { v.copy(v.state.Room) })
-	v.roomNote = w.Label("在其他電腦打開 FolderSync，輸入這個代碼就會加入。檔案只在你的裝置之間直接傳送，不經過也不存放在伺服器上。")
+	v.copyCode = w.Button(lang.T("copy_code"), func() { v.copy(v.state.Room) })
+	v.roomNote = w.Label(lang.T("room_note"))
 	v.phoneQR = w.Picture()
-	v.phoneLabel = w.Label("用手機相機掃描加入")
-	v.webLabel = w.Label("Mac 或其他裝置用瀏覽器開啟：")
+	v.phoneLabel = w.Label(lang.T("phone_short"))
+	v.webLabel = w.Label(lang.T("web_label"))
 	v.webLink = w.Edit(false, true)
-	v.copyWeb = w.Button("複製網址", func() { v.copy(v.state.Web) })
-	v.openWeb = w.Button("開啟網頁版", func() { win.Open(v.state.Web) })
-	v.leaveRoom = w.Button("離開房間…", func() {
-		if w.Message(product.Name, "要離開房間嗎？\n\n這台電腦會停止同步，但資料夾和檔案都會保留。", true) {
+	v.copyWeb = w.Button(lang.T("copy_address"), func() { v.copy(v.state.Web) })
+	v.openWeb = w.Button(lang.T("open_web"), func() { win.Open(v.state.Web) })
+	v.leaveRoom = w.Button(lang.T("leave_room")+"…", func() {
+		if w.Message(product.Name, lang.T("leave_ask"), true) {
 			v.run("api/leave", app.Request{}, "")
 		}
 	})
 	v.summary = w.Label("")
-	v.programHead = w.Heading("程式")
+	v.programHead = w.Heading(lang.T("program"))
 	v.version = w.Label("")
-	v.checkUpdate = w.Button("立即檢查更新", func() { v.run("api/update/check", app.Request{}, "") })
+	v.checkUpdate = w.Button(lang.T("check_update"), func() { v.run("api/update/check", app.Request{}, "") })
 	v.background = w.Label("")
-	v.enableBackground = w.Button("啟用開機後背景同步…", func() {
+	v.enableBackground = w.Button(lang.T("enable_background")+"…", func() {
 		if s.EnableBackground == nil || v.busy {
 			return
 		}
@@ -157,62 +160,62 @@ func (s *Settings) build() (*window, error) {
 			w.Post(func() {
 				v.busy = false
 				if err != nil && !errors.Is(err, win.ErrDeclined) {
-					w.Warn(product.Name, "無法建立開機工作："+err.Error())
+					w.Warn(product.Name, lang.T("startup_task_failed", err))
 				}
 				v.refresh()
 			})
 		}()
 	})
-	v.errorReports = w.Check("出錯或停止運作時自動回報給我們（不含檔名、路徑、房間代碼與電腦名稱）")
+	v.errorReports = w.Check(lang.T("error_reports"))
 	v.errorReports.OnClick = func() { v.run("api/error-reports", app.Request{On: v.errorReports.Checked()}, "") }
 	page(TabGeneral, v.programHead, v.version, v.checkUpdate, v.background, v.enableBackground, v.errorReports, v.deviceHead, v.nameLabel, v.deviceName, v.renameDevice, v.roomHeading, v.roomIntro, v.createRoom, v.joinLabel,
 		v.roomInput, v.joinRoom, v.roomCode, v.copyCode, v.roomNote, v.phoneQR, v.phoneLabel, v.webLabel, v.webLink, v.copyWeb, v.openWeb, v.leaveRoom, v.summary)
 
 	// ---- folders
-	v.folderIntro = w.Label("這些資料夾會和房間裡的其他電腦保持一致。新增的資料夾會同步到房間裡的所有電腦。")
-	v.folders = w.List([]string{"名稱", "狀態", "檔案", "位置"}, []int{3, 3, 1, 7})
+	v.folderIntro = w.Label(lang.T("folders_intro"))
+	v.folders = w.List([]string{lang.T("name"), lang.T("status"), lang.T("files"), lang.T("location")}, []int{3, 4, 1, 5})
 	v.folders.OnChange = v.enableFolderButtons
 	v.folders.OnDouble = v.openSelectedFolder
-	v.addFolder = w.Button("新增資料夾…", func() { v.run("api/folders/add", app.Request{}, "") })
-	v.openFolder = w.Button("在檔案總管開啟", v.openSelectedFolder)
-	v.removeFolder = w.Button("停止同步…", func() {
+	v.addFolder = w.Button(lang.T("add_folder")+"…", func() { v.run("api/folders/add", app.Request{}, "") })
+	v.openFolder = w.Button(lang.T("open_in_explorer"), v.openSelectedFolder)
+	v.removeFolder = w.Button(lang.T("stop_sync")+"…", func() {
 		id := v.folders.SelectedKey()
-		if id != "" && w.Message(product.Name, "要停止同步這個資料夾嗎？\n\n資料夾裡的檔案會留在這台電腦上，只是不再同步。", true) {
+		if id != "" && w.Message(product.Name, lang.T("stop_sync_ask"), true) {
 			v.run("api/folders/remove", app.Request{ID: id}, "")
 		}
 	})
 	v.acceptRoot = w.Label("")
-	v.moveAccept = w.Button("更改位置…", func() { v.changeAcceptRoot() })
+	v.moveAccept = w.Button(lang.T("change_place")+"…", func() { v.changeAcceptRoot() })
 	page(TabFolders, v.folderIntro, v.folders, v.addFolder, v.openFolder, v.removeFolder, v.acceptRoot, v.moveAccept)
 
 	// ---- shares
-	v.shareIntro = w.Label("把同步資料夾裡的幾個檔案做成連結給別人：對方用瀏覽器打開就能下載，不需要安裝任何東西。可以設成唯讀，或讓對方上傳新版本。")
-	v.shares = w.List([]string{"名稱", "權限", "到期", "檔案", "正在看"}, []int{5, 2, 2, 1, 1})
+	v.shareIntro = w.Label(lang.T("share_intro"))
+	v.shares = w.List([]string{lang.T("name"), lang.T("permission"), lang.T("expiry"), lang.T("files"), lang.T("viewing")}, []int{8, 4, 4, 3, 3})
 	v.shares.OnChange = v.showShare
-	v.createShare = w.Button("建立分享連結…", func() { v.run("api/shares/create", app.Request{}, "") })
-	v.stopShare = w.Button("停止分享…", func() {
+	v.createShare = w.Button(lang.T("create_share")+"…", func() { v.run("api/shares/create", app.Request{}, "") })
+	v.stopShare = w.Button(lang.T("stop_sharing")+"…", func() {
 		id := v.shares.SelectedKey()
-		if id != "" && w.Message(product.Name, "要停止這個分享連結嗎？\n\n連結會立刻失效，檔案本身不受影響。", true) {
+		if id != "" && w.Message(product.Name, lang.T("stop_share_ask"), true) {
 			v.run("api/shares/remove", app.Request{ID: id}, "")
 		}
 	})
-	v.shareGroup = w.Group("選取的連結")
-	v.linkLabel = w.Label("連結")
+	v.shareGroup = w.Group(lang.T("selected_link"))
+	v.linkLabel = w.Label(lang.T("link"))
 	v.link = w.Edit(false, true)
-	v.copyLink = w.Button("複製連結", func() {
+	v.copyLink = w.Button(lang.T("copy_link"), func() {
 		if share := v.selectedShare(); share != nil {
 			v.copy(share.Link)
 		}
 	})
-	v.shareNameLabel = w.Label("名稱")
+	v.shareNameLabel = w.Label(lang.T("name"))
 	v.shareName = w.Edit(false, false)
-	v.renameShare = w.Button("更名", func() {
+	v.renameShare = w.Button(lang.T("rename"), func() {
 		if id := v.shares.SelectedKey(); id != "" {
 			v.run("api/shares/update", app.Request{ID: id, Name: v.shareName.Text(), Days: -1}, "")
 		}
 	})
-	v.accessLabel = w.Label("權限")
-	v.access = w.Combo([]string{"唯讀：只能下載", "可修改：能上傳新版本"})
+	v.accessLabel = w.Label(lang.T("permission"))
+	v.access = w.Combo([]string{lang.T("read_only_long"), lang.T("can_edit_long")})
 	v.access.OnChange = func() {
 		if id := v.shares.SelectedKey(); id != "" {
 			value := "read"
@@ -222,8 +225,8 @@ func (s *Settings) build() (*window, error) {
 			v.run("api/shares/update", app.Request{ID: id, Access: value, Days: -1}, "")
 		}
 	}
-	v.expiryLabel = w.Label("到期")
-	v.expiry = w.Combo([]string{"", "改成永不到期", "1 天後到期", "7 天後到期", "30 天後到期"})
+	v.expiryLabel = w.Label(lang.T("expiry"))
+	v.expiry = w.Combo([]string{"", lang.T("make_never"), lang.T("expire_1"), lang.T("expire_7"), lang.T("expire_30")})
 	v.expiry.OnChange = func() {
 		days := []int{-1, 0, 1, 7, 30}[max(0, v.expiry.Selected())]
 		if id := v.shares.SelectedKey(); id != "" && days >= 0 {
@@ -231,13 +234,13 @@ func (s *Settings) build() (*window, error) {
 			v.run("api/shares/update", app.Request{ID: id, Days: days}, "")
 		}
 	}
-	v.files = w.List([]string{"檔案", "狀態"}, []int{5, 1})
-	v.addFiles = w.Button("加入檔案…", func() {
+	v.files = w.List([]string{lang.T("file"), lang.T("status")}, []int{3, 1})
+	v.addFiles = w.Button(lang.T("add_files")+"…", func() {
 		if id := v.shares.SelectedKey(); id != "" {
 			v.run("api/shares/add", app.Request{ID: id}, "")
 		}
 	})
-	v.removeFile = w.Button("移除選取的檔案", func() {
+	v.removeFile = w.Button(lang.T("remove_file"), func() {
 		id, file := v.shares.SelectedKey(), v.files.SelectedKey()
 		if id == "" || file == "" {
 			return
@@ -249,28 +252,28 @@ func (s *Settings) build() (*window, error) {
 		v.shareNameLabel, v.shareName, v.renameShare, v.accessLabel, v.access, v.expiryLabel, v.expiry, v.files, v.addFiles, v.removeFile)
 
 	// ---- storage
-	v.storageIntro = w.Label("選填。填入你自己的 S3 相容儲存空間（Amazon S3 或其他支援 S3 API 的服務），檔案會照原樣備份到裡面。無法直接連線的電腦、網頁和分享連結改從這裡下載，不經過中繼；所有電腦都關機時，分享連結也能從這裡下載。費用由你的儲存空間帳號支付。金鑰只存在這台電腦（以 Windows 帳號加密），不會送到網頁或伺服器。")
+	v.storageIntro = w.Label(lang.T("storage_intro"))
 	v.storageSummary = w.Label("")
 	v.storageStatus = w.Label("")
-	v.editStorage = w.Button("修改…", func() { v.editingStorage = true; v.fillStorage(); v.layoutNow() })
-	v.disableStorage = w.Button("停用…", func() {
-		if w.Message(product.Name, "要停用雲端儲存空間嗎？\n\n已經備份的檔案會留在儲存空間裡。", true) {
+	v.editStorage = w.Button(lang.T("edit")+"…", func() { v.editingStorage = true; v.fillStorage(); v.layoutNow() })
+	v.disableStorage = w.Button(lang.T("disable")+"…", func() {
+		if w.Message(product.Name, lang.T("disable_ask"), true) {
 			v.run("api/storage/remove", app.Request{}, "")
 		}
 	})
-	for index, name := range []string{"服務端點", "區域（選填）", "Bucket", "資料夾（選填）", "Access Key ID", "Secret Access Key"} {
+	for index, name := range []string{lang.T("storage_endpoint"), lang.T("storage_region"), "Bucket", lang.T("storage_folder"), "Access Key ID", "Secret Access Key"} {
 		v.storageLabels[index] = w.Label(name)
 		v.storageFields[index] = w.Edit(index == 5, false)
 	}
-	v.storageShare = w.Check("讓同一個房間的其他電腦也使用這個儲存空間（不會給網頁）")
+	v.storageShare = w.Check(lang.T("storage_share"))
 	v.storageShare.SetChecked(true)
-	v.saveStorage = w.Button("測試並儲存", func() {
+	v.saveStorage = w.Button(lang.T("test_and_save"), func() {
 		share := v.storageShare.Checked()
 		f := v.storageFields
 		v.run("api/storage/save", app.Request{Endpoint: f[0].Text(), Region: f[1].Text(), Bucket: f[2].Text(), Prefix: f[3].Text(),
-			AccessKey: f[4].Text(), SecretKey: f[5].Text(), Share: &share}, "測試儲存空間中…")
+			AccessKey: f[4].Text(), SecretKey: f[5].Text(), Share: &share}, lang.T("testing_storage"))
 	})
-	v.cancelStorage = w.Button("取消", func() { v.editingStorage = false; v.layoutNow() })
+	v.cancelStorage = w.Button(lang.T("cancel"), func() { v.editingStorage = false; v.layoutNow() })
 	v.storageNote = w.Label("")
 	page(TabStorage, v.storageIntro, v.storageSummary, v.storageStatus, v.editStorage, v.disableStorage, v.storageShare, v.saveStorage, v.cancelStorage, v.storageNote)
 	for index := range v.storageLabels {
@@ -278,13 +281,13 @@ func (s *Settings) build() (*window, error) {
 	}
 
 	// ---- devices
-	v.devicesNote = w.Label("房間裡現在連線的電腦和網頁。直接連線不受限制；經由中繼的連線有每日額度，設定雲端儲存空間後檔案改走儲存空間。")
-	v.devices = w.List([]string{"名稱", "連線方式"}, []int{3, 2})
+	v.devicesNote = w.Label(lang.T("devices_intro"))
+	v.devices = w.List([]string{lang.T("name"), lang.T("connection")}, []int{3, 2})
 	v.relay = w.Label("")
-	v.checkNet = w.Button("檢查網路連線", func() {
+	v.checkNet = w.Button(lang.T("check_network"), func() {
 		v.netAsked = true
 		v.checkNet.Enable(false)
-		v.checkNet.SetText("檢查中…（約 20 秒）")
+		v.checkNet.SetText(lang.T("checking"))
 		v.run("api/network/check", app.Request{Full: true}, "")
 	})
 	v.routes = w.Label("")
@@ -298,9 +301,6 @@ func (s *Settings) build() (*window, error) {
 	v.fillStorage()
 	return v, nil
 }
-
-// sections are the navigation's entries, in tab order.
-var sections = []string{"一般", "同步資料夾", "分享連結", "雲端儲存空間", "連線"}
 
 func (v *window) selectTab(tab int) { v.nav.SelectIndex(tab); v.layoutNow() }
 
@@ -320,7 +320,7 @@ func (v *window) run(action string, request app.Request, waiting string) {
 		// Pickers run here, in the signed-in session; the chosen paths go with the request.
 		switch action {
 		case "api/folders/add":
-			path, ok := win.PickFolder("選擇要同步的資料夾")
+			path, ok := win.PickFolder(lang.T("pick_sync_folder"))
 			if !ok {
 				v.w.Post(func() { v.busy = false })
 				return
@@ -331,7 +331,7 @@ func (v *window) run(action string, request app.Request, waiting string) {
 			if len(folders) > 0 {
 				start = folders[0].Path
 			}
-			paths, ok := win.PickFiles("選擇要分享的檔案（可以多選）", start)
+			paths, ok := win.PickFiles(lang.T("pick_share_files"), start)
 			if !ok {
 				v.w.Post(func() { v.busy = false })
 				return
@@ -430,11 +430,11 @@ func (v *window) refresh() {
 	}
 	switch {
 	case !inRoom:
-		v.summary.SetText("還沒有加入房間。")
+		v.summary.SetText(lang.T("not_in_room"))
 	case len(state.Sync.Devices) == 0:
-		v.summary.SetText("目前沒有其他電腦或網頁在線上。其他電腦開機並加入同一個房間後，就會自動連上並同步。")
+		v.summary.SetText(lang.T("no_devices"))
 	default:
-		v.summary.SetText(fmt.Sprintf("%d 台電腦或網頁連線中，%d 個檔案等待同步。", len(state.Sync.Devices), state.Sync.Pending))
+		v.summary.SetText(lang.T("devices_summary", len(state.Sync.Devices), state.Sync.Pending))
 	}
 
 	// folders
@@ -443,11 +443,11 @@ func (v *window) refresh() {
 	for _, folder := range state.Sync.Folders {
 		switch {
 		case folder.Pending > 0:
-			status[folder.ID] = fmt.Sprintf("同步中 %d 個檔案", folder.Pending)
+			status[folder.ID] = lang.T("syncing", folder.Pending)
 		case folder.Incoming > 0:
-			status[folder.ID] = fmt.Sprintf("接收中 %d 個檔案", folder.Incoming)
+			status[folder.ID] = lang.T("receiving", folder.Incoming)
 		default:
-			status[folder.ID] = "已同步"
+			status[folder.ID] = lang.T("synced")
 		}
 		counts[folder.ID] = fmt.Sprint(folder.Files)
 	}
@@ -456,7 +456,7 @@ func (v *window) refresh() {
 	for _, folder := range state.Folders {
 		state := status[folder.ID]
 		if !inRoom {
-			state = "未加入房間"
+			state = lang.T("not_in_room")
 		}
 		keys = append(keys, folder.ID)
 		rows = append(rows, []string{folder.Name, state, counts[folder.ID], folder.Path})
@@ -467,46 +467,45 @@ func (v *window) refresh() {
 	v.moveAccept.Enable(state.Moving == nil || !state.Moving.Active)
 
 	// the program
-	versionText := "版本 " + state.Version
+	versionText := lang.T("version", state.Version)
 	switch state.Update.State {
 	case "current":
-		versionText += " · 已是最新版本"
+		versionText += " · " + lang.T("update_current")
 	case "downloading":
-		versionText += " · 正在下載新版本 " + state.Update.Latest
+		versionText += " · " + lang.T("update_downloading", state.Update.Latest)
 	case "ready":
-		versionText += " · 已更新到 " + state.Update.Latest + "，重新啟動中"
+		versionText += " · " + lang.T("update_ready", state.Update.Latest)
 	case "failed":
-		versionText += " · 上次檢查更新失敗：" + state.Update.Error
-	case "off":
-		versionText += " · 這個版本不會自動更新"
+		versionText += " · " + lang.T("update_failed", state.Update.Error)
 	}
 	if state.Update.Checked > 0 {
-		versionText += "（" + time.UnixMilli(state.Update.Checked).Format("01-02 15:04") + " 檢查）"
+		versionText += " · " + lang.T("checked_at", time.UnixMilli(state.Update.Checked).Format("01-02 15:04"))
 	}
-	if state.Update.State != "off" {
-		versionText += "。官網發布新版本時會自動下載並更新"
+	updates := "update_auto"
+	if state.Update.State == "off" {
+		updates = "update_off"
 	}
-	v.version.SetText(versionText + "。")
+	v.version.SetText(versionText + "\n" + lang.T(updates))
 	if state.Background {
-		v.background.SetText("背景同步：已啟用。電腦開機後、還沒登入時也會同步。")
+		v.background.SetText(lang.T("background_on"))
 	} else {
-		v.background.SetText("背景同步：未啟用。目前要登入 Windows 後才會同步；啟用時需要系統管理員確認一次。")
+		v.background.SetText(lang.T("background_off"))
 	}
 	v.errorReports.SetChecked(state.ErrorReports)
 
 	// shares
 	keys, rows = nil, nil
 	for _, share := range state.Shares {
-		access := "唯讀"
+		access := lang.T("read_only")
 		if share.Access == "edit" {
-			access = "可修改"
+			access = lang.T("can_edit")
 		}
-		expiry := "永不到期"
+		expiry := lang.T("never_expires")
 		switch {
 		case share.Expired:
-			expiry = "已到期"
+			expiry = lang.T("expired")
 		case share.Expires != 0:
-			expiry = fmt.Sprintf("剩 %d 天", max(1, int(time.Until(time.UnixMilli(share.Expires)).Hours()/24+0.99)))
+			expiry = lang.T("days_left", max(1, int(time.Until(time.UnixMilli(share.Expires)).Hours()/24+0.99)))
 		}
 		visitors := ""
 		if share.Visitors > 0 {
@@ -525,25 +524,25 @@ func (v *window) refresh() {
 	storage := state.Storage
 	cloud := state.Sync.Cloud
 	if storage.Configured {
-		summary := "使用中：" + storage.Bucket
+		summary := storage.Bucket
 		if storage.Prefix != "" {
 			summary += "/" + storage.Prefix
 		}
 		summary += " · " + storage.Endpoint + " · " + storage.AccessKey
 		if storage.Share {
-			summary += " · 房間裡的電腦共用"
+			summary += " · " + lang.T("storage_shared")
 		}
-		v.storageSummary.SetText(summary)
+		v.storageSummary.SetText(lang.T("pair", lang.T("in_use"), summary))
 		switch {
 		case !cloud.Enabled:
-			v.storageStatus.SetText("加入房間後開始備份。")
+			v.storageStatus.SetText(lang.T("backup_after_join"))
 		default:
-			text := fmt.Sprintf("已備份 %d 個檔案", cloud.Stored)
+			text := lang.T("backed_up", cloud.Stored)
 			if cloud.Pending > 0 {
-				text += fmt.Sprintf("，還有 %d 個等待上傳", cloud.Pending)
+				text += " · " + lang.T("waiting_upload", cloud.Pending)
 			}
 			if cloud.Error != "" {
-				text += "。最近一次錯誤：" + cloud.Error
+				text += " · " + lang.T("last_error", cloud.Error)
 			}
 			v.storageStatus.SetText(text)
 		}
@@ -554,18 +553,18 @@ func (v *window) refresh() {
 	sorted := append(state.Sync.Devices[:0:0], state.Sync.Devices...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
 	for index, device := range sorted {
-		how := "直接連線"
+		how := lang.T("direct")
 		if device.Relayed {
-			how = "經由中繼"
+			how = lang.T("via_relay")
 		}
 		keys = append(keys, fmt.Sprint(index, device.Name))
 		rows = append(rows, []string{device.Name, how})
 	}
 	v.devices.SetRows(keys, rows)
 	if state.RelayLimit > 0 {
-		text := networkText(state) + fmt.Sprintf("今日經由中繼傳送 %s，每日額度 %s（台灣時間早上 8 點重新計算）。直接連線和雲端儲存空間不受限制。", size(state.RelayUsed), size(state.RelayLimit))
+		text := app.NetworkText(state.Network) + "\n" + lang.T("relay_today", size(state.RelayUsed), size(state.RelayLimit), lang.ResetTime())
 		if state.RelayQuota {
-			text += "\n" + app.RelayQuotaText
+			text += "\n" + app.RelayQuotaText()
 		}
 		v.relay.SetText(text)
 	}
@@ -574,14 +573,14 @@ func (v *window) refresh() {
 	}
 	v.checkNet.Enable(!v.netAsked)
 	if v.netAsked {
-		v.checkNet.SetText("檢查中…（約 20 秒）")
+		v.checkNet.SetText(lang.T("checking"))
 	} else {
-		v.checkNet.SetText("檢查網路連線")
+		v.checkNet.SetText(lang.T("check_network"))
 	}
 	if state.Network.Routes != nil {
-		v.routes.SetText(app.ConnectionReport(state.Network) + "\n（" + time.UnixMilli(state.Network.RoutesChecked).Format("01-02 15:04") + " 檢查）")
+		v.routes.SetText(app.ConnectionReport(state.Network) + "\n" + lang.T("checked_at", time.UnixMilli(state.Network.RoutesChecked).Format("01-02 15:04")))
 	} else {
-		v.routes.SetText("連不上房間裡的其他成員時，按「檢查網路連線」逐項測試網站、直連和各種中繼走法，找出被這個網路擋住的是哪一種。")
+		v.routes.SetText(lang.T("check_note"))
 	}
 	v.layout(v.lastWidth, v.lastHeight)
 }
@@ -606,17 +605,17 @@ func (v *window) showShare() {
 	} else {
 		v.access.Select(0)
 	}
-	current := "目前：永不到期"
+	current := lang.T("expiry_now", lang.T("never_expires"))
 	switch {
 	case share.Expired:
-		current = "目前：已到期"
+		current = lang.T("expiry_now", lang.T("expired"))
 	case share.Expires != 0:
-		current = "目前：" + time.UnixMilli(share.Expires).Format("2006-01-02 15:04") + " 到期"
+		current = lang.T("expiry_now", time.UnixMilli(share.Expires).Format("2006-01-02 15:04"))
 	}
 	if current != v.expiryLabelNow {
 		// Rewritten only when it changes: rewriting closes the list if it is open.
 		v.expiryLabelNow = current
-		v.expiry.SetItems([]string{current, "改成永不到期", "1 天後到期", "7 天後到期", "30 天後到期"})
+		v.expiry.SetItems([]string{current, lang.T("make_never"), lang.T("expire_1"), lang.T("expire_7"), lang.T("expire_30")})
 		v.expiry.Select(0)
 	}
 	names := map[string]string{}
@@ -632,7 +631,7 @@ func (v *window) showShare() {
 	for _, file := range share.Files {
 		state := ""
 		if missing[file.Path] {
-			state = "找不到檔案"
+			state = lang.T("file_missing")
 		}
 		keys = append(keys, file.FolderID+"|"+file.Path)
 		rows = append(rows, []string{names[file.FolderID] + " / " + file.Path, state})
@@ -640,34 +639,18 @@ func (v *window) showShare() {
 	v.files.SetRows(keys, rows)
 }
 
-// networkText says what this network allows, as the first sentence of the connection page.
-func networkText(state app.State) string {
-	switch state.Network.Kind {
-	case netcheck.Direct:
-		return "這個網路可以直接連線。"
-	case netcheck.Restricted:
-		return "這個網路的直接連線受限：對方的網路也受限時會經由中繼。"
-	case netcheck.Blocked:
-		return "這個網路封鎖了 UDP，所有連線都會經由中繼。"
-	case netcheck.Offline:
-		return "目前連不上伺服器。"
-	default:
-		return "正在檢測網路。"
-	}
-}
-
 // acceptRootText: where other computers' folders are kept, the space left
 // there, and a move to a new place while it runs (or how it ended).
 func acceptRootText(state app.State) string {
 	if moving := state.Moving; moving != nil && moving.Active {
-		return fmt.Sprintf("正在把收到的資料夾搬到 %s（%d / %d），搬完前暫停同步…", moving.To, moving.Done, moving.Total)
+		return lang.T("moving", moving.To, moving.Done, moving.Total)
 	}
-	text := "其他電腦同步過來的資料夾會放在 " + state.AcceptRoot
+	text := lang.T("accept_root", state.AcceptRoot)
 	if free, err := app.DiskFree(state.AcceptRoot); err == nil {
-		text += "，磁碟還剩 " + size(free)
+		text += " · " + lang.T("disk_left", size(free))
 	}
-	if moving := state.Moving; moving != nil && moving.Error != "" {
-		text += "\n" + moving.Error
+	if moving := state.Moving; moving != nil && moving.Error != nil {
+		text += "\n" + moving.Error.Error()
 	}
 	return text
 }
@@ -680,7 +663,7 @@ func (v *window) changeAcceptRoot() {
 	}
 	state := v.state
 	go func() {
-		path, ok := win.PickFolder("選擇存放其他電腦同步過來的資料夾的位置")
+		path, ok := win.PickFolder(lang.T("pick_accept_root"))
 		if !ok {
 			return
 		}
@@ -697,17 +680,17 @@ func (v *window) changeAcceptRoot() {
 			move := false
 			if len(received) > 0 {
 				if !same && need > free {
-					if !v.w.Message(product.Name, fmt.Sprintf("新位置的磁碟只剩 %s，放不下已經收到的資料夾（%s）。\n\n要只讓之後收到的資料夾放到新位置嗎？已經收到的會留在原處繼續同步。", size(free), size(need)), true) {
+					if !v.w.Message(product.Name, lang.T("space_short", size(free), size(need)), true) {
 						return
 					}
 				} else {
-					question := fmt.Sprintf("之後收到的資料夾會放在：\n%s\n\n已經收到的 %d 個資料夾要一起搬過去嗎？", path, len(received))
+					question := lang.T("move_question", path, len(received))
 					if same {
-						question += "\n（同一顆磁碟，搬移只要一下子。）"
+						question += "\n" + lang.T("move_same_disk")
 					} else {
-						question += fmt.Sprintf("\n需要 %s，新位置的磁碟還剩 %s；搬完後原本的磁碟會空出這些空間。搬移期間暫停同步。", size(need), size(free))
+						question += "\n" + lang.T("move_other_disk", size(need), size(free))
 					}
-					question += "\n\n選「是」一起搬；選「否」已經收到的留在原處繼續同步。"
+					question += "\n\n" + lang.T("move_yes_no")
 					move = v.w.Message(product.Name, question, true)
 				}
 			}

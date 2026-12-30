@@ -19,7 +19,7 @@
 
 - 程序只向服务交换“让设备找到彼此”的连接信息（房间代码、设备名称、WebRTC 连接描述）；文件内容在设备之间以 WebRTC（DTLS 加密）直接传送。两台设备无法直接连接时，加密的数据包经由中继转发，中继无法解读内容。详见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)。
 - 协议规范：[docs/PEER_CHANNEL_PROTOCOL.md](docs/PEER_CHANNEL_PROTOCOL.md)（英文）；设计：[docs/FOLDER_SYNC.md](docs/FOLDER_SYNC.md)（英文）。
-- 程序界面目前为繁体中文。
+- 桌面程序跟随系统语言显示（简体中文、繁体中文、英文、日文、韩文等 12 种语言）。
 
 ## 构建
 

@@ -107,7 +107,7 @@ func TestSetAcceptRootMoves(t *testing.T) {
 				time.Sleep(50 * time.Millisecond)
 			}
 			state := runner.State()
-			if state.Moving.Error != "" || state.Moving.Done != 1 {
+			if state.Moving.Error != nil || state.Moving.Done != 1 {
 				t.Fatalf("move: %+v", state.Moving)
 			}
 			moved := filepath.Join(target, "Docs", "sub", "a.txt")

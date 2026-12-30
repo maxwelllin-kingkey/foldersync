@@ -19,7 +19,7 @@
 
 - 앱이 서비스와 주고받는 것은 기기들이 서로를 찾는 데 필요한 정보(방 코드, 기기 이름, WebRTC 연결 정보)뿐입니다. 파일 내용은 WebRTC(DTLS 암호화)로 기기 사이에서 직접 전송됩니다. 직접 연결이 안 되면 암호화된 패킷이 릴레이를 거치지만, 릴레이는 내용을 읽을 수 없습니다. 자세한 내용은 [PRIVACY.ko.md](PRIVACY.ko.md)를 참고하세요.
 - 프로토콜: [docs/PEER_CHANNEL_PROTOCOL.md](docs/PEER_CHANNEL_PROTOCOL.md)(영어), 설계: [docs/FOLDER_SYNC.md](docs/FOLDER_SYNC.md)(영어).
-- 앱 화면은 현재 번체 중국어로만 제공됩니다.
+- 데스크톱 앱은 시스템 언어로 표시됩니다(한국어, 영어, 일본어, 중국어 등 12개 언어).
 
 ## 빌드
 

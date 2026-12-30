@@ -1,14 +1,13 @@
 package app
 
 import (
-	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/index"
+	"streaming-cdn-sync/internal/lang"
 )
 
 func (c *Config) share(id string) *Share {
@@ -21,16 +20,16 @@ func (c *Config) share(id string) *Share {
 }
 
 // pickShareFiles asks for files and finds each in a synced folder.
-func (s *Settings) pickShareFiles(paths []string) ([]ShareFile, error) {
+func (s *Settings) pickShareFiles(paths []string, words *lang.Table) ([]ShareFile, error) {
 	folders := s.runner.State().Folders
 	if len(folders) == 0 {
-		return nil, errors.New("先新增一個同步資料夾，再分享其中的檔案")
+		return nil, lang.Error("err_share_no_folder")
 	}
 	if len(paths) == 0 {
 		if s.desktop.PickFiles == nil {
-			return nil, errors.New("這台電腦無法選擇檔案")
+			return nil, lang.Error(errNoFilePicker)
 		}
-		picked, ok := s.desktop.PickFiles("選擇要分享的檔案（可以多選）", folders[0].Path)
+		picked, ok := s.desktop.PickFiles(words.T("pick_share_files"), folders[0].Path)
 		if !ok {
 			return nil, nil
 		}
@@ -38,10 +37,10 @@ func (s *Settings) pickShareFiles(paths []string) ([]ShareFile, error) {
 	}
 	files, outside := shareFilesFor(paths, folders)
 	if len(files) == 0 {
-		return nil, errors.New("只能分享同步資料夾裡的檔案")
+		return nil, lang.Error("err_share_outside")
 	}
 	if outside > 0 {
-		return files, fmt.Errorf("有 %d 個檔案不在同步資料夾裡，沒有加入", outside)
+		return files, lang.Error("err_share_some_outside", outside)
 	}
 	return files, nil
 }
@@ -73,10 +72,10 @@ func shareFilesFor(paths []string, folders []engine.FolderConfig) ([]ShareFile, 
 	return files, outside
 }
 
-func shareName(files []ShareFile) string {
+func shareName(files []ShareFile, words *lang.Table) string {
 	name := filepath.Base(filepath.FromSlash(files[0].Path))
 	if len(files) > 1 {
-		name = fmt.Sprintf("%s 等 %d 個檔案", name, len(files))
+		name = words.T("share_name_many", name, len(files))
 	}
 	if runes := []rune(name); len(runes) > 60 {
 		name = string(runes[:60])
@@ -98,21 +97,21 @@ func addFiles(share *Share, files []ShareFile) error {
 		}
 	}
 	if len(share.Files) > MaxShareFiles {
-		return fmt.Errorf("一個分享連結最多 %d 個檔案", MaxShareFiles)
+		return lang.Error("err_share_files_max", MaxShareFiles)
 	}
 	return nil
 }
 
-func (s *Settings) createShare(paths []string) error {
-	files, pickErr := s.pickShareFiles(paths)
+func (s *Settings) createShare(paths []string, words *lang.Table) error {
+	files, pickErr := s.pickShareFiles(paths, words)
 	if len(files) == 0 {
 		return pickErr
 	}
 	err := s.runner.ChangeShares(func(c *Config) error {
 		if len(c.Shares) >= MaxShares {
-			return fmt.Errorf("最多 %d 個分享連結，請先停止不用的", MaxShares)
+			return lang.Error("err_shares_max", MaxShares)
 		}
-		share := Share{ID: NewShareCode(), Name: shareName(files), Access: engine.AccessRead, Created: time.Now().UnixMilli()}
+		share := Share{ID: NewShareCode(), Name: shareName(files, words), Access: engine.AccessRead, Created: time.Now().UnixMilli()}
 		if err := addFiles(&share, files); err != nil {
 			return err
 		}
@@ -125,15 +124,15 @@ func (s *Settings) createShare(paths []string) error {
 	return pickErr
 }
 
-func (s *Settings) addToShare(id string, paths []string) error {
-	files, pickErr := s.pickShareFiles(paths)
+func (s *Settings) addToShare(id string, paths []string, words *lang.Table) error {
+	files, pickErr := s.pickShareFiles(paths, words)
 	if len(files) == 0 {
 		return pickErr
 	}
 	err := s.runner.ChangeShares(func(c *Config) error {
 		share := c.share(id)
 		if share == nil {
-			return errors.New("找不到這個分享連結")
+			return lang.Error("err_no_share")
 		}
 		return addFiles(share, files)
 	})
@@ -147,11 +146,11 @@ func (s *Settings) updateShare(id, name, access string, days int) error {
 	return s.runner.ChangeShares(func(c *Config) error {
 		share := c.share(id)
 		if share == nil {
-			return errors.New("找不到這個分享連結")
+			return lang.Error("err_no_share")
 		}
 		if name = strings.TrimSpace(name); name != "" {
 			if len([]rune(name)) > 60 {
-				return errors.New("名稱最多 60 個字")
+				return lang.Error("err_share_name")
 			}
 			share.Name = name
 		}
@@ -160,7 +159,7 @@ func (s *Settings) updateShare(id, name, access string, days int) error {
 		case engine.AccessRead, engine.AccessEdit:
 			share.Access = access
 		default:
-			return errors.New("權限只能是唯讀或可修改")
+			return lang.Error("err_share_access")
 		}
 		switch {
 		case days == 0:
@@ -169,7 +168,7 @@ func (s *Settings) updateShare(id, name, access string, days int) error {
 			share.Expires = time.Now().Add(time.Duration(days) * 24 * time.Hour).UnixMilli()
 		case days == -1:
 		default:
-			return errors.New("到期天數是 1–365 天")
+			return lang.Error("err_share_days")
 		}
 		return nil
 	})

@@ -32,7 +32,7 @@ import (
 	"streaming-cdn-sync/internal/app"
 	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/explorer"
-	"streaming-cdn-sync/internal/netcheck"
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/report"
 	"streaming-cdn-sync/internal/ui"
@@ -78,8 +78,8 @@ func main() {
 		if name == "" || !strings.HasPrefix(name, product.Name) {
 			name = taskName()
 		}
-		if err := win.CreateStartupTask(name, product.Name+" 背景同步：電腦開機後、登入前也持續同步。", *user, exe); err != nil {
-			win.Message(product.Name, "無法建立開機工作："+err.Error())
+		if err := win.CreateStartupTask(name, lang.T("startup_task_description", product.Name), *user, exe); err != nil {
+			win.Message(product.Name, lang.T("startup_task_failed", err))
 			os.Exit(1)
 		}
 	case *removeService:
@@ -107,7 +107,7 @@ func main() {
 			}
 		}
 		if err := install.Setup(stopBackground); err != nil {
-			win.Message(product.Name, "安裝失敗："+err.Error())
+			win.Message(product.Name, lang.T("install_failed", err))
 			return
 		}
 		// The installed copy runs from now on; the startup task points at it.
@@ -245,16 +245,16 @@ func runService(install win.Install) {
 	settings.OnQuit = func() { finish(false) }
 	settings.CheckUpdate = func() (warning, err error) {
 		if !enabled {
-			return nil, errors.New("這個版本不會自動更新")
+			return nil, lang.Error("update_off")
 		}
 		installed, err := updater.Check(ctx)
 		if err != nil {
-			return nil, errors.New("檢查更新失敗：" + err.Error())
+			return nil, lang.Error("update_check_failed", err)
 		}
 		if !installed {
-			return errors.New("已是最新版本（" + version + "）"), nil
+			return lang.Error("update_latest", version), nil
 		}
-		return errors.New("已下載新版本，正在重新啟動"), nil
+		return lang.Error("update_restarting"), nil
 	}
 	runner.Start()
 	if err := app.PublishService(dir, settings, version); err != nil {
@@ -325,7 +325,7 @@ func connect(dir, exe string, wait time.Duration) (*app.Remote, error) {
 			return remote, nil
 		}
 	}
-	return nil, errors.New("背景程式沒有啟動")
+	return nil, lang.Error("service_not_started")
 }
 
 func runIcon(install win.Install, background, portable bool) {
@@ -342,7 +342,7 @@ func runIcon(install win.Install, background, portable bool) {
 		return
 	}
 	if err != nil {
-		win.Message(product.Name, "無法啟動："+err.Error())
+		win.Message(product.Name, lang.T("start_failed", err))
 		return
 	}
 	defer instance.Release()
@@ -355,7 +355,7 @@ func runIcon(install win.Install, background, portable bool) {
 
 	remote, err := connect(dir, exe, 20*time.Second)
 	if err != nil {
-		win.Message(product.Name, "無法啟動同步："+err.Error())
+		win.Message(product.Name, lang.T("sync_start_failed", err))
 		return
 	}
 	// A background program of another version (left from before an install over it) is replaced by this one's.
@@ -363,7 +363,7 @@ func runIcon(install win.Install, background, portable bool) {
 		remote.Quit()
 		win.WaitForExit(remote.Info().PID, 15*time.Second)
 		if remote, err = connect(dir, exe, 20*time.Second); err != nil {
-			win.Message(product.Name, "無法啟動同步："+err.Error())
+			win.Message(product.Name, lang.T("sync_start_failed", err))
 			return
 		}
 	}
@@ -400,10 +400,10 @@ func runIcon(install win.Install, background, portable bool) {
 		// The version on top: after an automatic update it shows the new one.
 		items := []win.MenuItem{{Title: product.Name + " " + shownVersion(state), Disabled: true}, {Title: summary(state), Disabled: true}}
 		if state.Sync.Pending > 0 {
-			items = append(items, win.MenuItem{Title: fmt.Sprintf("同步中 %d 個檔案", state.Sync.Pending), Disabled: true})
+			items = append(items, win.MenuItem{Title: lang.T("syncing", state.Sync.Pending), Disabled: true})
 		}
 		// The network, how the connected devices are reached, and today's relay allowance.
-		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: networkLine(state), Disabled: true})
+		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: app.NetworkText(state.Network), Disabled: true})
 		if line := connectionsLine(state); line != "" {
 			items = append(items, win.MenuItem{Title: line, Disabled: true})
 		}
@@ -411,10 +411,10 @@ func runIcon(install win.Install, background, portable bool) {
 			items = append(items, win.MenuItem{Title: relayLine(state), ShowBar: true, Bar: relayShare(state)})
 		}
 		if state.RelayQuota {
-			items = append(items, win.MenuItem{Title: app.RelayQuotaText, Disabled: true})
+			items = append(items, win.MenuItem{Title: app.RelayQuotaText(), Disabled: true})
 		}
-		items = append(items, win.MenuItem{Title: "檢查網路連線…", Action: func() { go checkConnection(link) }})
-		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "開啟設定", Action: openSettings(-1)})
+		items = append(items, win.MenuItem{Title: lang.T("check_network") + "…", Action: func() { go checkConnection(link) }})
+		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: lang.T("open_settings"), Action: openSettings(-1)})
 		// Every synced folder, and where other computers' folders are kept.
 		var places []win.MenuItem
 		for _, folder := range state.Folders {
@@ -425,17 +425,17 @@ func runIcon(install win.Install, background, portable bool) {
 			places = append(places, win.MenuItem{Separator: true})
 		}
 		acceptRoot := state.AcceptRoot
-		places = append(places, win.MenuItem{Title: "其他電腦同步過來的資料夾\t" + acceptRoot, Action: func() { _ = os.MkdirAll(acceptRoot, 0o755); win.Open(acceptRoot) }})
-		items = append(items, win.MenuItem{Title: "開啟資料夾位置", Items: places})
+		places = append(places, win.MenuItem{Title: lang.T("received_folders") + "\t" + acceptRoot, Action: func() { _ = os.MkdirAll(acceptRoot, 0o755); win.Open(acceptRoot) }})
+		items = append(items, win.MenuItem{Title: lang.T("open_places"), Items: places})
 		items = append(items,
-			win.MenuItem{Title: "新增同步資料夾…", Action: openSettings(ui.TabFolders)},
-			win.MenuItem{Title: "分享連結…", Action: openSettings(ui.TabShares)},
+			win.MenuItem{Title: lang.T("add_folder") + "…", Action: openSettings(ui.TabFolders)},
+			win.MenuItem{Title: lang.T("share_links") + "…", Action: openSettings(ui.TabShares)},
 		)
 		if state.Web != "" {
 			web := state.Web
-			items = append(items, win.MenuItem{Title: "開啟網頁版", Action: func() { win.Open(web) }})
+			items = append(items, win.MenuItem{Title: lang.T("open_web"), Action: func() { win.Open(web) }})
 		}
-		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: "結束 " + product.Name + "（停止同步）", Action: func() {
+		items = append(items, win.MenuItem{Separator: true}, win.MenuItem{Title: lang.T("quit", product.Name), Action: func() {
 			// Everything stops, the background program too, until FolderSync is started again.
 			app.MarkStopped(dir)
 			current := link.get()
@@ -499,13 +499,13 @@ func runIcon(install win.Install, background, portable bool) {
 			}
 			tip := product.Name + " " + shownVersion(state) + "\n" + summary(state)
 			if state.Sync.Pending > 0 {
-				tip += fmt.Sprintf("\n同步中 %d 個檔案", state.Sync.Pending)
+				tip += "\n" + lang.T("syncing", state.Sync.Pending)
 			}
 			if state.RelayLimit > 0 {
-				tip += "\n今日中繼 " + bytesText(state.RelayUsed) + " / " + bytesText(state.RelayLimit)
+				tip += "\n" + lang.T("relay_line", bytesText(state.RelayUsed), bytesText(state.RelayLimit))
 			}
 			if state.RelayQuota {
-				tip += "\n" + app.RelayQuotaText
+				tip += "\n" + app.RelayQuotaText()
 			}
 			tray.SetTooltip(tip)
 		}
@@ -528,29 +528,13 @@ func shownVersion(state app.State) string {
 	return version
 }
 
-// networkLine says what this network allows (the background program checks it).
-func networkLine(state app.State) string {
-	switch {
-	case state.Network.Checked == 0:
-		return "網路：檢測中…"
-	case state.Network.Kind == netcheck.Direct:
-		return "網路：可直接連線"
-	case state.Network.Kind == netcheck.Restricted:
-		return "網路：直連受限（對方網路也受限時會經由中繼）"
-	case state.Network.Kind == netcheck.Blocked:
-		return "網路：UDP 被封鎖，連線都會經由中繼"
-	default:
-		return "網路：無法連上伺服器"
-	}
-}
-
 // checkConnection runs a full check (the network, the site and each relay
 // route) and shows what it found; the same five lines as the web page's
 // connection check (connection-check.html).
 func checkConnection(link *backend) {
 	before := link.State().Network.RoutesChecked
 	if _, err := link.Do("api/network/check", app.Request{Full: true}); err != nil {
-		win.Message(product.Name, "無法檢查網路連線："+err.Error())
+		win.Message(product.Name, lang.T("check_failed", err))
 		return
 	}
 	deadline := time.Now().Add(70 * time.Second)
@@ -559,7 +543,7 @@ func checkConnection(link *backend) {
 		time.Sleep(500 * time.Millisecond)
 		state = link.State()
 	}
-	win.Message(product.Name+" 網路連線檢查", app.ConnectionReport(state.Network))
+	win.Message(lang.T("check_title", product.Name), app.ConnectionReport(state.Network))
 }
 
 // connectionsLine counts the connected devices by how they are reached ("" with none).
@@ -576,9 +560,9 @@ func connectionsLine(state app.State) string {
 	case direct+relayed == 0:
 		return ""
 	case relayed == 0:
-		return fmt.Sprintf("連線：%d 台都是直接連線", direct)
+		return lang.T("connections_direct", direct)
 	default:
-		return fmt.Sprintf("連線：%d 台直接連線、%d 台經由中繼", direct, relayed)
+		return lang.T("connections_mixed", direct, relayed)
 	}
 }
 
@@ -594,9 +578,9 @@ func relayShare(state app.State) float64 {
 	return share
 }
 
-// relayLine is the text above the relay bar: 今日中繼 600 MB / 2.0 GB（30%）.
+// relayLine is the text above the relay bar: Relay today: 600 MB of 2.0 GB (30%).
 func relayLine(state app.State) string {
-	return fmt.Sprintf("今日中繼 %s / %s（%d%%）", bytesText(state.RelayUsed), bytesText(state.RelayLimit), int(relayShare(state)*100))
+	return lang.T("relay_line", bytesText(state.RelayUsed), bytesText(state.RelayLimit)) + fmt.Sprintf(" (%d%%)", int(relayShare(state)*100))
 }
 
 func bytesText(bytes int64) string {
@@ -613,11 +597,11 @@ func bytesText(bytes int64) string {
 func summary(state app.State) string {
 	switch {
 	case state.Room == "":
-		return "尚未加入房間"
+		return lang.T("not_in_room")
 	case len(state.Sync.Devices) == 0:
-		return "房間 " + state.Room + " · 等待其他電腦"
+		return lang.T("tray_waiting", state.Room)
 	default:
-		return fmt.Sprintf("房間 %s · %d 台電腦連線中", state.Room, len(state.Sync.Devices))
+		return lang.T("tray_connected", state.Room, len(state.Sync.Devices))
 	}
 }
 
@@ -734,10 +718,10 @@ func removeApp(install win.Install) {
 		forgetAll(config)
 	}
 	if err := install.Remove(); err != nil {
-		win.Message(product.Name, "移除時發生問題："+err.Error())
+		win.Message(product.Name, lang.T("remove_failed", err))
 		return
 	}
-	win.Message(product.Name, product.Name+" 已移除。同步過的資料夾和裡面的檔案都還在原處。")
+	win.Message(product.Name, lang.T("removed", product.Name))
 }
 
 // explorerFor shows this copy's folders in File Explorer. A test profile's

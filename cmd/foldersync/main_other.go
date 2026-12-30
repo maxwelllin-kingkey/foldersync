@@ -12,7 +12,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -27,6 +26,7 @@ import (
 
 	"streaming-cdn-sync/internal/app"
 	"streaming-cdn-sync/internal/engine"
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/report"
 	"streaming-cdn-sync/internal/update"
@@ -63,7 +63,7 @@ func main() {
 		if !*portable && app.Profile() == "" {
 			installed, err := install(exe)
 			if err != nil {
-				tell("無法安裝 " + product.Name + "：" + err.Error())
+				tell(lang.T("install_failed", err))
 				os.Exit(1)
 			}
 			exe = installed
@@ -71,12 +71,12 @@ func main() {
 		app.ClearStopped(dir)
 		remote, err := connect(dir, exe, 30*time.Second)
 		if err != nil {
-			tell(product.Name + " 的背景程式沒有啟動：" + err.Error())
+			tell(lang.T("sync_start_failed", err))
 			os.Exit(1)
 		}
 		if !*background {
 			if err := openPath(remote.Info().URL); err != nil {
-				fmt.Println(product.Name + " 設定：" + remote.Info().URL)
+				fmt.Println(lang.T("settings_title", product.Name) + ": " + remote.Info().URL)
 			}
 		}
 	}
@@ -151,16 +151,16 @@ func runService(dir, exe string) {
 	settings.OnQuit = func() { finish(false) }
 	settings.CheckUpdate = func() (warning, err error) {
 		if !enabled {
-			return nil, errors.New("這個版本不會自動更新")
+			return nil, lang.Error("update_off")
 		}
 		installed, err := updater.Check(ctx)
 		if err != nil {
-			return nil, errors.New("檢查更新失敗：" + err.Error())
+			return nil, lang.Error("update_check_failed", err)
 		}
 		if !installed {
-			return errors.New("已是最新版本（" + version + "）"), nil
+			return lang.Error("update_latest", version), nil
 		}
-		return errors.New("已下載新版本，正在重新啟動"), nil
+		return lang.Error("update_restarting"), nil
 	}
 	runner.Start()
 	if err := app.PublishService(dir, settings, version); err != nil {
@@ -211,7 +211,7 @@ func connect(dir, exe string, wait time.Duration) (*app.Remote, error) {
 			return remote, nil
 		}
 	}
-	return nil, errors.New("沒有回應")
+	return nil, lang.Error("service_not_started")
 }
 
 func stopService(dir string) {
@@ -300,9 +300,9 @@ func removeApp(dir, exe string) {
 	app.MarkStopped(dir)
 	stopService(dir)
 	if err := uninstall(exe); err != nil {
-		tell("移除時發生問題：" + err.Error())
+		tell(lang.T("remove_failed", err))
 		os.Exit(1)
 	}
 	app.ClearStopped(dir)
-	tell(product.Name + " 已移除。同步過的資料夾和裡面的檔案都還在原處。")
+	tell(lang.T("removed", product.Name))
 }

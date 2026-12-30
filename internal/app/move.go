@@ -11,6 +11,7 @@ import (
 
 	"streaming-cdn-sync/internal/engine"
 	"streaming-cdn-sync/internal/index"
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/product"
 )
 
@@ -21,15 +22,15 @@ var errLeftBehind = errors.New("left behind")
 // MoveState is the move of the received folders to a new place, while it
 // runs and after (State.Moving).
 type MoveState struct {
-	To     string `json:"to"`
-	Done   int    `json:"done"`
-	Total  int    `json:"total"`
-	Active bool   `json:"active"`
-	Error  string `json:"error,omitempty"`
+	To     string        `json:"to"`
+	Done   int           `json:"done"`
+	Total  int           `json:"total"`
+	Active bool          `json:"active"`
+	Error  *lang.Message `json:"error,omitempty"`
 }
 
 // errMoving: a settings change while the received folders are being moved.
-var errMoving = errors.New("正在搬移收到的資料夾，請等搬完再改設定")
+var errMoving = lang.Error("err_moving")
 
 // CheckAcceptRoot says whether target can hold the folders other computers
 // share: not a system folder, not inside (or holding) a folder this device
@@ -38,20 +39,20 @@ var errMoving = errors.New("正在搬移收到的資料夾，請等搬完再改�
 func CheckAcceptRoot(target string, config Config, appDir string) (string, error) {
 	target = filepath.Clean(strings.TrimSpace(target))
 	if target == "" || target == "." || !filepath.IsAbs(target) {
-		return "", errors.New("請選一個資料夾")
+		return "", lang.Error("err_pick_one_folder")
 	}
 	if filepath.Dir(target) == target {
 		target = filepath.Join(target, product.FolderName)
 	}
 	for _, system := range []string{os.Getenv("SystemRoot"), os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramData"), os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA")} {
 		if system != "" && overlaps(system, target) {
-			return "", errors.New("系統資料夾不能用來存放")
+			return "", lang.Error("err_system_store")
 		}
 	}
 	for _, folder := range config.Folders {
 		received := config.AcceptRoot != "" && within(config.AcceptRoot, folder.Path)
 		if received && within(folder.Path, target) || !received && overlaps(folder.Path, target) {
-			return "", errors.New("這個位置和同步資料夾「" + folder.Name + "」重疊：收到的檔案會再被同步出去，一直循環。請選另一個位置")
+			return "", lang.Error("err_place_overlaps", folder.Name)
 		}
 	}
 	for room, folders := range config.RoomFolders {
@@ -60,15 +61,15 @@ func CheckAcceptRoot(target string, config Config, appDir string) (string, error
 		}
 		for _, folder := range folders {
 			if overlaps(folder.Path, target) {
-				return "", errors.New("這個位置和另一個房間（" + room + "）的同步資料夾「" + folder.Name + "」重疊，請選另一個位置")
+				return "", lang.Error("err_place_other_room", room, folder.Name)
 			}
 		}
 	}
 	if appDir != "" && overlaps(appDir, target) {
-		return "", errors.New("這是 App 自己的資料夾，不能用來存放")
+		return "", lang.Error("err_app_store")
 	}
 	if err := os.MkdirAll(target, 0o755); err != nil {
-		return "", errors.New("無法在這裡建立資料夾：" + err.Error())
+		return "", lang.Error("err_cannot_create", err)
 	}
 	return target, nil
 }
@@ -164,7 +165,7 @@ func (r *Runner) releaseReceived() {
 
 func (r *Runner) moveReceived(old, target string, received []engine.FolderConfig, forget func(engine.FolderConfig)) {
 	moved := map[string]string{}
-	var failure error
+	var failure *lang.Message
 	stopped := false
 	for _, folder := range received {
 		relative, err := filepath.Rel(old, folder.Path)
@@ -179,12 +180,12 @@ func (r *Runner) moveReceived(old, target string, received []engine.FolderConfig
 		err = moveTree(folder.Path, destination)
 		if errors.Is(err, errLeftBehind) {
 			r.logger.Warn("a moved folder left files at the old place", "folder", folder.Name, "err", err)
-			failure = fmt.Errorf("「%s」已搬到新位置，但原位置有些檔案刪不掉（可能正在使用），請之後自己刪除：%s", folder.Name, folder.Path)
+			failure = &lang.Message{Key: "err_left_behind", Values: []any{folder.Name, folder.Path}}
 			err = nil
 		}
 		if err != nil {
 			r.logger.Warn("moving a received folder failed", "folder", folder.Name, "err", err)
-			failure = fmt.Errorf("「%s」沒有搬成功，仍留在原位置繼續同步：%v", folder.Name, err)
+			failure = &lang.Message{Key: "err_not_moved", Values: []any{folder.Name, err}}
 			stopped = true
 			break
 		}
@@ -205,12 +206,12 @@ func (r *Runner) moveReceived(old, target string, received []engine.FolderConfig
 		}
 	}
 	if err := next.Save(r.dir); err != nil && failure == nil {
-		failure = err
+		failure = &lang.Message{Key: "{0}", Values: []any{err}}
 	}
 	r.config = next
 	r.moving.Active = false
 	if failure != nil {
-		r.moving.Error = failure.Error()
+		r.moving.Error = failure
 	}
 	if r.started {
 		r.startLocked()

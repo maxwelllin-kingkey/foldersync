@@ -141,7 +141,9 @@ vector:
   - one deleted, one modified: keep the modification;
   - different content: after merging the version vectors, the remote version
     becomes the file and the local one is renamed to
-    `name (衝突 device-name 2026-11-29 1530).ext` ("衝突" means "conflict");
+    `name (conflict device-name 2026-11-29 1530).ext` ("衝突" instead of
+    "conflict" when the file's or the device's name has Chinese characters: the
+    word depends on the names alone, so every computer writes the same);
     both are synced to everyone. The rule for choosing which copy keeps the name
     is the same on every computer (it compares device IDs), so all reach the same
     result.

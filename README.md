@@ -40,9 +40,10 @@ How it compares with Syncthing and a cloud drive, limits included:
   Design: [docs/FOLDER_SYNC.md](docs/FOLDER_SYNC.md).
   Traditional Chinese versions: [protocol](docs/PEER_CHANNEL_PROTOCOL.zh-TW.md),
   [design](docs/FOLDER_SYNC.zh-TW.md).
-- The desktop app's settings are currently in Traditional Chinese only. The
-  phone apps come in more than 30 languages, the web version in English and
-  Chinese.
+- The desktop app follows the system's language: English, Chinese (Traditional
+  and Simplified), Japanese, Korean, German, French, Spanish, Portuguese,
+  Vietnamese, Indonesian or Thai. The phone apps come in more than 30
+  languages, the web version in English and Chinese.
 - Devices find each other through the service at `streaming-cdn.ewin888.com`,
   run by the makers of [Streaming CDN](https://streaming-cdn.ewin888.com/),
   low-latency live streaming to browsers over the same WebRTC technology.

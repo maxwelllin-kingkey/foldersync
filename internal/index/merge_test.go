@@ -75,7 +75,7 @@ func TestDecide(t *testing.T) {
 	if onA.Winner.Root != onB.Winner.Root || onA.Copy.Path != onB.Copy.Path || onA.Copy.Root != onB.Copy.Root {
 		t.Fatalf("devices disagree: %+v / %+v", onA, onB)
 	}
-	if onA.Copy.Root == onA.Winner.Root || !strings.Contains(onA.Copy.Path, "衝突") {
+	if onA.Copy.Root == onA.Winner.Root || !strings.Contains(onA.Copy.Path, "conflict") {
 		t.Fatalf("copy %+v", onA.Copy)
 	}
 	if onA.CopyOurs == onB.CopyOurs {
@@ -98,10 +98,18 @@ func TestCleanPath(t *testing.T) {
 
 func TestConflictPath(t *testing.T) {
 	at := time.Date(2026, 11, 29, 15, 30, 0, 0, time.UTC)
-	if got := ConflictPath("docs/report.docx", "Laptop", at); got != "docs/report (衝突 Laptop 2026-11-29 1530).docx" {
+	if got := ConflictPath("docs/report.docx", "Laptop", at); got != "docs/report (conflict Laptop 2026-11-29 1530).docx" {
 		t.Fatalf("%s", got)
 	}
-	if got := ConflictPath("Makefile", "a/b", at); got != "Makefile (衝突 a_b 2026-11-29 1530)" {
+	if got := ConflictPath("Makefile", "a/b", at); got != "Makefile (conflict a_b 2026-11-29 1530)" {
+		t.Fatalf("%s", got)
+	}
+	// Chinese names (the file's or the device's) keep the Chinese word: the
+	// same name on every device, and as earlier versions made it.
+	if got := ConflictPath("docs/報告.docx", "Laptop", at); got != "docs/報告 (衝突 Laptop 2026-11-29 1530).docx" {
+		t.Fatalf("%s", got)
+	}
+	if got := ConflictPath("report.docx", "辦公室", at); got != "report (衝突 辦公室 2026-11-29 1530).docx" {
 		t.Fatalf("%s", got)
 	}
 }

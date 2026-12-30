@@ -12,9 +12,7 @@ import (
 )
 
 var (
-	procCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
 	procCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
-	procDeleteDC               = gdi32.NewProc("DeleteDC")
 	procGetPixel               = gdi32.NewProc("GetPixel")
 )
 

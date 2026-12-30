@@ -10,6 +10,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"streaming-cdn-sync/internal/lang"
 )
 
 // A small kit of Windows' own controls (plain Win32, common controls 6 as
@@ -19,52 +21,52 @@ import (
 // thread of the tray's message loop.
 
 var (
-	gdi32                = windows.NewLazySystemDLL("gdi32.dll")
-	uxtheme              = windows.NewLazySystemDLL("uxtheme.dll")
-	procSendMessage      = user32.NewProc("SendMessageW")
-	procShowWindow       = user32.NewProc("ShowWindow")
-	procSetWindowPos     = user32.NewProc("SetWindowPos")
-	procMoveWindow       = user32.NewProc("MoveWindow")
-	procGetClientRect    = user32.NewProc("GetClientRect")
-	procGetWindowText    = user32.NewProc("GetWindowTextW")
-	procGetWindowTextLen = user32.NewProc("GetWindowTextLengthW")
-	procSetWindowText    = user32.NewProc("SetWindowTextW")
-	procEnableWindow     = user32.NewProc("EnableWindow")
-	procGetFocus         = user32.NewProc("GetFocus")
-	procSetTimer         = user32.NewProc("SetTimer")
-	procGetDpiForWindow  = user32.NewProc("GetDpiForWindow")
-	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
-	procIsDialogMessage  = user32.NewProc("IsDialogMessageW")
-	procIsIconic         = user32.NewProc("IsIconic")
-	procGetSysColorBrush = user32.NewProc("GetSysColorBrush")
-	procGetSysColor      = user32.NewProc("GetSysColor")
-	procLoadCursor       = user32.NewProc("LoadCursorW")
-	procOpenClipboard    = user32.NewProc("OpenClipboard")
-	procCloseClipboard   = user32.NewProc("CloseClipboard")
-	procEmptyClipboard   = user32.NewProc("EmptyClipboard")
-	procSetClipboardData = user32.NewProc("SetClipboardData")
-	procSendIconMessage  = user32.NewProc("SendMessageW")
-	procCreateFont       = gdi32.NewProc("CreateFontW")
-	procDeleteObject     = gdi32.NewProc("DeleteObject")
-	procSetBkColor       = gdi32.NewProc("SetBkColor")
-	procSetWindowTheme   = uxtheme.NewProc("SetWindowTheme")
-	procGlobalAlloc      = kernel32.NewProc("GlobalAlloc")
-	procGlobalLock       = kernel32.NewProc("GlobalLock")
-	procGlobalUnlock     = kernel32.NewProc("GlobalUnlock")
-	procMulDiv           = kernel32.NewProc("MulDiv")
+	gdi32                  = windows.NewLazySystemDLL("gdi32.dll")
+	uxtheme                = windows.NewLazySystemDLL("uxtheme.dll")
+	procSendMessage        = user32.NewProc("SendMessageW")
+	procShowWindow         = user32.NewProc("ShowWindow")
+	procSetWindowPos       = user32.NewProc("SetWindowPos")
+	procMoveWindow         = user32.NewProc("MoveWindow")
+	procGetClientRect      = user32.NewProc("GetClientRect")
+	procGetWindowText      = user32.NewProc("GetWindowTextW")
+	procGetWindowTextLen   = user32.NewProc("GetWindowTextLengthW")
+	procSetWindowText      = user32.NewProc("SetWindowTextW")
+	procEnableWindow       = user32.NewProc("EnableWindow")
+	procGetFocus           = user32.NewProc("GetFocus")
+	procSetTimer           = user32.NewProc("SetTimer")
+	procGetDpiForWindow    = user32.NewProc("GetDpiForWindow")
+	procGetSystemMetrics   = user32.NewProc("GetSystemMetrics")
+	procIsDialogMessage    = user32.NewProc("IsDialogMessageW")
+	procIsIconic           = user32.NewProc("IsIconic")
+	procGetSysColorBrush   = user32.NewProc("GetSysColorBrush")
+	procGetSysColor        = user32.NewProc("GetSysColor")
+	procLoadCursor         = user32.NewProc("LoadCursorW")
+	procOpenClipboard      = user32.NewProc("OpenClipboard")
+	procCloseClipboard     = user32.NewProc("CloseClipboard")
+	procEmptyClipboard     = user32.NewProc("EmptyClipboard")
+	procSetClipboardData   = user32.NewProc("SetClipboardData")
+	procSendIconMessage    = user32.NewProc("SendMessageW")
+	procCreateFont         = gdi32.NewProc("CreateFontW")
+	procDeleteObject       = gdi32.NewProc("DeleteObject")
+	procSetBkColor         = gdi32.NewProc("SetBkColor")
+	procSetWindowTheme     = uxtheme.NewProc("SetWindowTheme")
+	procGlobalAlloc        = kernel32.NewProc("GlobalAlloc")
+	procGlobalLock         = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock       = kernel32.NewProc("GlobalUnlock")
+	procMulDiv             = kernel32.NewProc("MulDiv")
 )
 
 const (
-	wsChild            = 0x40000000
-	wsVisible          = 0x10000000
-	wsTabStop          = 0x00010000
-	wsGroup            = 0x00020000
-	wsVScroll          = 0x00200000
-	wsClipChildren     = 0x02000000
-	wsClipSiblings     = 0x04000000
+	wsChild        = 0x40000000
+	wsVisible      = 0x10000000
+	wsTabStop      = 0x00010000
+	wsGroup        = 0x00020000
+	wsVScroll      = 0x00200000
+	wsClipChildren = 0x02000000
+	wsClipSiblings = 0x04000000
 	wsOverlappedWindow = 0x00CF0000
-	wsExClientEdge     = 0x00000200
-	wsExControlParent  = 0x00010000
+	wsExClientEdge = 0x00000200
+	wsExControlParent = 0x00010000
 
 	wmSize           = 0x0005
 	wmSetFont        = 0x0030
@@ -80,6 +82,8 @@ const (
 	bsDefPushButton = 0x1
 	bsAutoCheckBox  = 0x3
 	bsGroupBox      = 0x7
+	bsMultiline     = 0x2000
+	bsTop           = 0x400
 	bmGetCheck      = 0x00F0
 	bmSetCheck      = 0x00F1
 	esAutoHScroll   = 0x0080
@@ -95,22 +99,22 @@ const (
 	cbnSelChange    = 1
 	bnClicked       = 0
 
-	lvsReport        = 0x0001
-	lvsSingleSel     = 0x0004
+	lvsReport       = 0x0001
+	lvsSingleSel    = 0x0004
 	lvsShowSelAlways = 0x0008
-	lvsNoSortHeader  = 0x8000
-	lvmSetExStyle    = 0x1036
-	lvmInsertColumn  = 0x1061
-	lvmSetColWidth   = 0x101E
-	lvmInsertItem    = 0x104D
-	lvmSetItemText   = 0x1074
-	lvmDeleteAll     = 0x1009
-	lvmGetNextItem   = 0x100C
-	lvmSetItemState  = 0x102B
-	lvsExFullRow     = 0x0020
-	lvsExDoubleBuf   = 0x00010000
-	lvnItemChanged   = -101
-	nmDblClk         = -3
+	lvsNoSortHeader = 0x8000
+	lvmSetExStyle   = 0x1036
+	lvmInsertColumn = 0x1061
+	lvmSetColWidth  = 0x101E
+	lvmInsertItem   = 0x104D
+	lvmSetItemText  = 0x1074
+	lvmDeleteAll    = 0x1009
+	lvmGetNextItem  = 0x100C
+	lvmSetItemState = 0x102B
+	lvsExFullRow    = 0x0020
+	lvsExDoubleBuf  = 0x00010000
+	lvnItemChanged  = -101
+	nmDblClk        = -3
 
 	tcmInsertItem = 0x133E
 	tcmGetCurSel  = 0x130B
@@ -205,11 +209,11 @@ type Window struct {
 
 // Control is one child control.
 type Control struct {
-	w    *Window
-	hwnd uintptr
-	id   uint16
-	kind string
-	font int
+	w      *Window
+	hwnd   uintptr
+	id     uint16
+	kind   string
+	font   int
 	// OnClick (buttons, check boxes), OnChange (drop-down lists, tabs,
 	// list selection), OnDouble (list double click).
 	OnClick  func()
@@ -217,6 +221,7 @@ type Control struct {
 	OnDouble func()
 	// list views
 	weights []int
+	columns []string
 	keys    []string
 	rowsSig string
 }
@@ -290,7 +295,18 @@ func (w *Window) makeFonts() {
 			procDeleteObject.Call(font)
 		}
 	}
-	face, _ := windows.UTF16PtrFromString("Segoe UI")
+	// Han characters look different in each of these languages: name the
+	// font instead of leaving the choice to the system's region.
+	name := "Segoe UI"
+	switch lang.Current().Name {
+	case "ja":
+		name = "Yu Gothic UI"
+	case "ko":
+		name = "Malgun Gothic"
+	case "zh-Hans":
+		name = "Microsoft YaHei UI"
+	}
+	face, _ := windows.UTF16PtrFromString(name)
 	make := func(points, weight int) uintptr {
 		height, _, _ := procMulDiv.Call(uintptr(points*10), uintptr(w.dpi), 720)
 		font, _, _ := procCreateFont.Call(uintptr(-int32(height)), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(face)))
@@ -374,10 +390,8 @@ func (w *Window) Label(text string) *Control {
 }
 
 // Heading is a label in the larger, semibold font; Large is bigger still.
-func (w *Window) Heading(text string) *Control {
-	return w.add("STATIC", text, ssNoPrefix, 0, "label", 1)
-}
-func (w *Window) Large(text string) *Control { return w.add("STATIC", text, ssNoPrefix, 0, "label", 2) }
+func (w *Window) Heading(text string) *Control { return w.add("STATIC", text, ssNoPrefix, 0, "label", 1) }
+func (w *Window) Large(text string) *Control   { return w.add("STATIC", text, ssNoPrefix, 0, "label", 2) }
 
 // Button is a push button; Default is the one Enter presses.
 func (w *Window) Button(text string, onClick func()) *Control {
@@ -388,7 +402,7 @@ func (w *Window) Button(text string, onClick func()) *Control {
 
 // Check is a check box.
 func (w *Window) Check(text string) *Control {
-	return w.add("BUTTON", text, wsTabStop|bsAutoCheckBox, 0, "check", 0)
+	return w.add("BUTTON", text, wsTabStop|bsAutoCheckBox|bsMultiline|bsTop, 0, "check", 0)
 }
 
 // Group is a group box (a frame with a title).
@@ -437,13 +451,13 @@ func (w *Window) List(columns []string, weights []int) *Control {
 		column := lvColumn{Mask: 0x1 | 0x2 | 0x4 | 0x8, Cx: 100, PszText: text, ISubItem: int32(index)}
 		send(c.hwnd, lvmInsertColumn, uintptr(index), uintptr(unsafe.Pointer(&column)))
 	}
-	c.weights = weights
+	c.weights, c.columns = weights, columns
 	return c
 }
 
 var (
-	comctl32            = windows.NewLazySystemDLL("comctl32.dll")
-	procImageListCreate = comctl32.NewProc("ImageList_Create")
+	comctl32             = windows.NewLazySystemDLL("comctl32.dll")
+	procImageListCreate  = comctl32.NewProc("ImageList_Create")
 )
 
 // Nav is a navigation list (the left column of a settings window): one
@@ -503,8 +517,15 @@ func (c *Control) Move(x, y, width, height int) {
 		if c.kind == "nav" {
 			usable = w.px(width) - w.px(4)
 		}
+		// Every column has room for its title; the weights share the rest.
+		least := make([]int, len(c.weights))
+		for index, title := range c.columns {
+			least[index] = w.px(c.TextWidth(title) + 16)
+			usable -= least[index]
+		}
+		usable = max(usable, 0)
 		for index, weight := range c.weights {
-			send(c.hwnd, lvmSetColWidth, uintptr(index), uintptr(usable*weight/total))
+			send(c.hwnd, lvmSetColWidth, uintptr(index), uintptr(least[index]+usable*weight/total))
 		}
 	}
 }

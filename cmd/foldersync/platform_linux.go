@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"streaming-cdn-sync/internal/app"
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/win"
 )
@@ -78,10 +79,10 @@ func install(exe string) (string, error) {
 		return fmt.Sprintf("[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=\"%s\"%s\nIcon=foldersync\nTerminal=false\nCategories=Network;FileTransfer;\n%s",
 			product.Name, comment, target, arguments, extra)
 	}
-	if err := writeFile(launcherFile(), entry("", "資料夾同步：開啟設定", "")); err != nil {
+	if err := writeFile(launcherFile(), entry("", lang.T("launcher_comment"), "")); err != nil {
 		return "", err
 	}
-	if err := writeFile(autostartFile(), entry(" --background", "資料夾同步（登入後在背景執行）", "X-GNOME-Autostart-enabled=true\nNoDisplay=true\n")); err != nil {
+	if err := writeFile(autostartFile(), entry(" --background", lang.T("autostart_comment"), "X-GNOME-Autostart-enabled=true\nNoDisplay=true\n")); err != nil {
 		return "", err
 	}
 	return target, nil

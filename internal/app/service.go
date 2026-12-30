@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"streaming-cdn-sync/internal/lang"
 )
 
 // The app runs as two programs. The background program ("--service") does
@@ -49,9 +51,7 @@ func WithdrawService(dir string) { _ = os.Remove(serviceFile(dir)) }
 func stoppedFile(dir string) string { return filepath.Join(dir, "stopped") }
 
 // MarkStopped records that the user ended FolderSync.
-func MarkStopped(dir string) {
-	_ = os.WriteFile(stoppedFile(dir), []byte("ended from the notification icon\n"), 0o600)
-}
+func MarkStopped(dir string) { _ = os.WriteFile(stoppedFile(dir), []byte("ended from the notification icon\n"), 0o600) }
 
 // ClearStopped undoes MarkStopped (FolderSync is started again).
 func ClearStopped(dir string) { _ = os.Remove(stoppedFile(dir)) }
@@ -165,9 +165,15 @@ func (r *Remote) Do(action string, request Request) (warning, err error) {
 	data, _ := json.Marshal(request)
 	// Checking storage takes up to half a minute.
 	client := &http.Client{Timeout: 90 * time.Second}
-	response, err := client.Post(r.info.URL+action, "application/json", bytes.NewReader(data))
+	post, err := http.NewRequest(http.MethodPost, r.info.URL+action, bytes.NewReader(data))
 	if err != nil {
-		return nil, errors.New("背景程式沒有回應：" + err.Error())
+		return nil, err
+	}
+	post.Header.Set("Content-Type", "application/json")
+	post.Header.Set("Accept-Language", lang.Current().Name) // its messages in this window's language
+	response, err := client.Do(post)
+	if err != nil {
+		return nil, lang.Error("service_silent", err)
 	}
 	defer response.Body.Close()
 	var body struct {
@@ -178,7 +184,7 @@ func (r *Remote) Do(action string, request Request) (warning, err error) {
 	_ = json.NewDecoder(response.Body).Decode(&body)
 	if response.StatusCode != http.StatusOK {
 		if body.Error == "" {
-			body.Error = fmt.Sprintf("背景程式回應 %d", response.StatusCode)
+			body.Error = lang.T("service_answered", response.StatusCode)
 		}
 		return nil, errors.New(body.Error)
 	}

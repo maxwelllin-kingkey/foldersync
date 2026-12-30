@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/update"
 )
 
@@ -76,7 +77,7 @@ func (in Install) Setup(stopBackground func()) error {
 	// A running executable cannot be overwritten, but it can be renamed aside.
 	old, err := update.MoveAside(target)
 	if err != nil {
-		return fmt.Errorf("無法取代已安裝的 %s（%w）。請從系統匣圖示選「結束」後再試一次", target, err)
+		return lang.Error("replace_failed", target, err)
 	}
 	var copyErr error
 	// A virus scanner may hold the folder's files for a moment.
@@ -90,7 +91,7 @@ func (in Install) Setup(stopBackground func()) error {
 		if old != "" {
 			_ = os.Rename(old, target)
 		}
-		return fmt.Errorf("無法寫入 %s（%w）", target, copyErr)
+		return lang.Error("write_failed", target, copyErr)
 	}
 	if err := in.register(); err != nil {
 		return err
@@ -103,7 +104,7 @@ func (in Install) Setup(stopBackground func()) error {
 		}
 		time.Sleep(time.Second)
 	}
-	return fmt.Errorf("已安裝，但無法啟動 %s（%w）。防毒軟體可能擋住了它", target, startErr)
+	return lang.Error("installed_not_started", target, startErr)
 }
 
 func copyExecutable(from, to string) error {

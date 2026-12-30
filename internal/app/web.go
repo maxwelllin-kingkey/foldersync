@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -14,12 +15,20 @@ import (
 
 	"streaming-cdn-sync/internal/bucket"
 	"streaming-cdn-sync/internal/engine"
+	"streaming-cdn-sync/internal/lang"
 	"streaming-cdn-sync/internal/product"
 	"streaming-cdn-sync/internal/report"
 )
 
 //go:embed settings.html
 var settingsPage []byte
+
+// pageIn is the settings page in a language: its texts are filled in by
+// its own script from the table put into it.
+func pageIn(words *lang.Table) []byte {
+	page := bytes.Replace(settingsPage, []byte(`<html lang="en">`), []byte(`<html lang="`+words.Name+`">`), 1)
+	return bytes.Replace(page, []byte("{/*texts*/}"), words.JSON(), 1)
+}
 
 // Desktop is what the settings page needs from the Windows side.
 type Desktop struct {
@@ -85,10 +94,12 @@ func (s *Settings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	route := strings.TrimPrefix(r.URL.Path, prefix)
+	// The browser's language (the settings window sends the program's).
+	words := lang.For(r.Header.Get("Accept-Language"))
 	if route == "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:")
-		_, _ = w.Write(settingsPage)
+		_, _ = w.Write(pageIn(words))
 		return
 	}
 	if r.Method == http.MethodPost && route == "api/quit" && s.OnQuit != nil {
@@ -110,6 +121,7 @@ func (s *Settings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var body Request
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body)
+	body.Language = words
 	warning, err := s.Do(route, body)
 	if errors.Is(err, errUnknownAction) {
 		http.NotFound(w, r)
@@ -118,13 +130,17 @@ func (s *Settings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		answer := map[string]string{"error": words.Say(err)}
+		if message := (*lang.Message)(nil); errors.As(err, &message) {
+			answer["key"] = message.Key
+		}
+		_ = json.NewEncoder(w).Encode(answer)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	state := s.stateBody()
 	if warning != nil {
-		state["warning"] = warning.Error()
+		state["warning"] = words.Say(warning)
 	}
 	_ = json.NewEncoder(w).Encode(state)
 }
@@ -157,13 +173,26 @@ type Request struct {
 	Move bool `json:"move,omitempty"`
 	// api/error-reports: send what goes wrong (true) or not.
 	On bool `json:"on,omitempty"`
+	// Language of the pickers and names this makes (nil: the program's).
+	Language *lang.Table `json:"-"`
 }
+
+// errNoFolderPicker and errNoFilePicker: the settings page asks for the
+// path instead when an answer has one of these as its key.
+const (
+	errNoFolderPicker = "err_no_folder_picker"
+	errNoFilePicker   = "err_no_file_picker"
+)
 
 var errUnknownAction = errors.New("unknown action")
 
 // Do carries out one settings action ("api/room", "api/folders/add"…). A
 // warning is a success with something to tell (storage web pages cannot use yet).
 func (s *Settings) Do(action string, body Request) (warning, err error) {
+	words := body.Language
+	if words == nil {
+		words = lang.Current()
+	}
 	switch action {
 	case "api/room":
 		room := EnteredRoom(strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(body.Room))), time.Now())
@@ -171,7 +200,7 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 			room = NewRoomCode()
 		}
 		if !ValidRoom(room) {
-			return nil, errors.New("房間代碼不正確，請確認每個字元都輸入正確")
+			return nil, lang.Error("err_room_code")
 		}
 		return nil, s.runner.Change(func(c *Config) error { c.SwitchRoom(room); return nil })
 	case "api/network/check":
@@ -182,26 +211,26 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 	case "api/device":
 		name := strings.TrimSpace(body.Name)
 		if name == "" || len([]rune(name)) > 32 {
-			return nil, errors.New("裝置名稱是 1–32 個字")
+			return nil, lang.Error("err_device_name")
 		}
 		return nil, s.runner.Change(func(c *Config) error { c.DeviceName = name; return nil })
 	case "api/folders/add":
-		return nil, s.addFolder(body.Paths)
+		return nil, s.addFolder(body.Paths, words)
 	case "api/accept-root":
 		// The settings window picks the place itself; the settings page (Mac,
 		// Linux) asks the background program to show its picker.
 		if len(body.Paths) == 0 {
 			if s.desktop.PickFolder == nil {
-				return nil, errors.New("這台電腦無法選擇資料夾")
+				return nil, lang.Error(errNoFolderPicker)
 			}
-			picked, ok := s.desktop.PickFolder("選擇收到的資料夾要放的位置")
+			picked, ok := s.desktop.PickFolder(words.T("pick_accept_root"))
 			if !ok {
 				return nil, nil
 			}
 			body.Paths = []string{picked}
 		}
 		if len(body.Paths) != 1 {
-			return nil, errors.New("請選一個資料夾")
+			return nil, lang.Error("err_pick_one_folder")
 		}
 		return nil, s.runner.SetAcceptRoot(body.Paths[0], body.Move, s.desktop.Forget)
 	case "api/folders/remove":
@@ -221,23 +250,23 @@ func (s *Settings) Do(action string, body Request) (warning, err error) {
 			return nil
 		})
 	case "api/shares/create":
-		return nil, s.createShare(body.Paths)
+		return nil, s.createShare(body.Paths, words)
 	case "api/shares/add":
-		return nil, s.addToShare(body.ID, body.Paths)
+		return nil, s.addToShare(body.ID, body.Paths, words)
 	case "api/error-reports":
 		return nil, report.SetOff(s.runner.Dir(), !body.On)
 	case "api/update/check":
 		if s.CheckUpdate != nil {
 			return s.CheckUpdate()
 		}
-		return nil, errors.New("這個版本不會自動更新")
+		return nil, lang.Error("update_off")
 	case "api/shares/update":
 		return nil, s.updateShare(body.ID, body.Name, body.Access, body.Days)
 	case "api/shares/remove-file":
 		return nil, s.runner.ChangeShares(func(c *Config) error {
 			share := c.share(body.ID)
 			if share == nil {
-				return errors.New("找不到這個分享連結")
+				return lang.Error("err_no_share")
 			}
 			kept := share.Files[:0]
 			for _, file := range share.Files {
@@ -289,7 +318,7 @@ func (s *Settings) saveStorage(endpoint, region, bucketName, prefix, accessKey, 
 	defer cancel()
 	client, corsErr, err := TestStorage(ctx, bucket.Config{Endpoint: endpoint, Region: region, Bucket: bucketName, Prefix: prefix, AccessKey: accessKey, SecretKey: secretKey}, webOrigins(config.Origin))
 	if err != nil {
-		return nil, errors.New("無法使用這個儲存空間：" + err.Error())
+		return nil, lang.Error("err_storage", err)
 	}
 	normalized := client.Config()
 	protected, err := ProtectForMachine(normalized.SecretKey)
@@ -306,20 +335,20 @@ func (s *Settings) saveStorage(endpoint, region, bucketName, prefix, accessKey, 
 		return nil
 	})
 	if err == nil && corsErr != nil {
-		warning = errors.New("儲存空間可以使用，但它拒絕讓網頁版直接下載（CORS）。請在儲存空間的設定裡允許來源 " + strings.Join(webOrigins(config.Origin), ", ") + " 使用 GET、PUT、HEAD；設定前網頁版仍會用點對點傳輸。")
+		warning = lang.Error("warn_cors", strings.Join(webOrigins(config.Origin), ", "))
 	}
 	return warning, err
 }
 
-func (s *Settings) addFolder(paths []string) error {
+func (s *Settings) addFolder(paths []string, words *lang.Table) error {
 	path := ""
 	if len(paths) > 0 {
 		path = paths[0]
 	} else {
 		if s.desktop.PickFolder == nil {
-			return errors.New("這台電腦無法選擇資料夾")
+			return lang.Error(errNoFolderPicker)
 		}
-		picked, ok := s.desktop.PickFolder("選擇要同步的資料夾")
+		picked, ok := s.desktop.PickFolder(words.T("pick_sync_folder"))
 		if !ok {
 			return nil
 		}
@@ -363,19 +392,19 @@ func (s *Settings) removeFolder(id string) error {
 func checkShareable(path string) error {
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
-		return errors.New("找不到這個資料夾")
+		return lang.Error("err_folder_missing")
 	}
 	real := realPath(path)
 	if filepath.Dir(path) == path || filepath.Dir(real) == real {
-		return errors.New("不能同步整個磁碟，請選一個資料夾")
+		return lang.Error("err_whole_disk")
 	}
 	for _, system := range systemFolders() {
 		if system != "" && overlaps(system, path) {
-			return errors.New("系統資料夾不能同步")
+			return lang.Error("err_system_sync")
 		}
 	}
 	if home, err := os.UserHomeDir(); err == nil && samePath(home, path) {
-		return errors.New("不能同步整個使用者資料夾，請選裡面的一個資料夾")
+		return lang.Error("err_home_sync")
 	}
 	return nil
 }
@@ -387,16 +416,16 @@ func checkShareable(path string) error {
 func folderConflict(path string, config Config, syncing []engine.FolderConfig, appDir string) error {
 	for _, folder := range syncing {
 		if overlaps(folder.Path, path) {
-			return errors.New("這個資料夾和已經在同步的「" + folder.Name + "」重疊（同一個資料夾或在彼此裡面），會重複同步")
+			return lang.Error("err_overlaps", folder.Name)
 		}
 	}
 	for _, folder := range config.Folders {
 		if overlaps(folder.Path, path) {
-			return errors.New("這個資料夾和已經在同步的「" + folder.Name + "」重疊（同一個資料夾或在彼此裡面），會重複同步")
+			return lang.Error("err_overlaps", folder.Name)
 		}
 	}
 	if config.AcceptRoot != "" && overlaps(config.AcceptRoot, path) {
-		return errors.New("其他電腦同步過來的資料夾放在「" + config.AcceptRoot + "」：不能選它、它裡面或它的上層資料夾，否則收到的檔案會再被同步出去，一直循環")
+		return lang.Error("err_overlaps_received", config.AcceptRoot)
 	}
 	for room, folders := range config.RoomFolders {
 		if room == config.Room {
@@ -404,12 +433,12 @@ func folderConflict(path string, config Config, syncing []engine.FolderConfig, a
 		}
 		for _, folder := range folders {
 			if overlaps(folder.Path, path) {
-				return errors.New("這個資料夾和另一個房間（" + room + "）的同步資料夾「" + folder.Name + "」重疊，請選另一個資料夾")
+				return lang.Error("err_overlaps_other_room", room, folder.Name)
 			}
 		}
 	}
 	if appDir != "" && overlaps(appDir, path) {
-		return errors.New("這是 App 自己的資料夾，不能同步")
+		return lang.Error("err_app_sync")
 	}
 	return nil
 }

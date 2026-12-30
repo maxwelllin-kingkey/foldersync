@@ -8,11 +8,13 @@
     wix build -arch x64 -d Version=… -d ExePath=… -d IconPath=… FolderSync.wxs
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="FolderSync" Manufacturer="FolderSync" Version="$(Version)" Language="1028" Codepage="950"
+  <Package Name="FolderSync" Manufacturer="FolderSync" Version="$(Version)" Language="0" Codepage="950"
            UpgradeCode="ebd4bd37-ffc9-4147-9a73-bd6315dfcbbd" Scope="perUser" InstallerVersion="500" Compressed="yes">
     <SummaryInformation Description="FolderSync" Manufacturer="FolderSync" />
-    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
-                  DowngradeErrorMessage="已經安裝了較新版本的 FolderSync。" />
+    <!-- Language 0: Windows Installer speaks the user's language. IgnoreLanguage:
+         versions up to 0.10.3 were packages in Traditional Chinese, and are replaced too. -->
+    <MajorUpgrade IgnoreLanguage="yes" AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of FolderSync is already installed. 已經安裝了較新版本的 FolderSync。" />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="FolderSyncIcon" SourceFile="$(IconPath)" />

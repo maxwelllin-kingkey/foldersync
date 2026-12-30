@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
+
+	"streaming-cdn-sync/internal/lang"
 )
 
 // The apps' text in every language (strings/<language>.json); the sync
@@ -48,6 +50,7 @@ func SetLanguage(preferred string) {
 	languageMu.Lock()
 	defer languageMu.Unlock()
 	chosenLanguage, chosenTable = language, nil
+	lang.Set(preferred) // the shared settings actions' messages
 }
 
 // tableFor names the table for a language tag ("" if none): its own, else
