@@ -27,13 +27,13 @@ function Get-Installed {
 }
 Invoke-Installer "old" @("/i", "`"$old`"")
 Write-Host "installed from the website: $(Get-Installed)"
-if ((Get-Installed).Count -ne 1) { throw "the website's installer left $((Get-Installed).Count) entries" }
+if (@(Get-Installed).Count -ne 1) { throw "the website's installer left $(@(Get-Installed).Count) entries" }
 Invoke-Installer "new" @("/i", "`"$new`"")
-$after = Get-Installed
+$after = @(Get-Installed)
 Write-Host "after the new installer: $after"
 if ($after.Count -ne 1 -or $after[0] -ne $version) { throw "expected only $version" }
 $program = Join-Path $env:LOCALAPPDATA "Programs\FolderSync\FolderSync.exe"
 if ((Get-FileHash $program).Hash -ne (Get-FileHash "$root\dist\FolderSync.exe").Hash) { throw "the program was not replaced" }
 Invoke-Installer "remove" @("/x", "`"$new`"")
-if ((Get-Installed).Count -ne 0 -or (Test-Path $program)) { throw "something was left after removing" }
+if (@(Get-Installed).Count -ne 0 -or (Test-Path $program)) { throw "something was left after removing" }
 Write-Host "the installer upgrades and removes cleanly"

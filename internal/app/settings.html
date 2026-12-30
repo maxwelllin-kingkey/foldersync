@@ -9,11 +9,12 @@
   @media (prefers-color-scheme: dark) { :root { --bg: #11181b; --card: #182226; --ink: #e5ecee; --muted: #9aaab0; --line: #2a383d; --brand: #2dd4bf; --brand-ink: #06201d; --warn: #f59e0b; --bad: #f97066; --chip: #1d3532; } }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 48px; display: grid; gap: 16px; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 22px; }
-  header .device { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; }
+  header .device { margin-left: auto; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #no-room > .row { margin-top: 10px; }
   .card h2 { margin: 0; font-size: 16px; }
   .muted { color: var(--muted); font-size: 13px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -40,10 +41,10 @@
   .chip.idle { color: var(--muted); }
   .error { color: var(--bad); font-weight: 600; }
   .empty { color: var(--muted); font-size: 14px; }
-  select { font: inherit; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 8px; }
-  .share { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+  select { font: inherit; max-width: 100%; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 8px; }
+  .share { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
   .share .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .share .top .name { font-weight: 600; overflow-wrap: anywhere; flex: 1; min-width: 160px; }
+  .share .top .name { font-weight: 600; overflow-wrap: anywhere; flex: 1; min-width: 140px; }
   .share .link-row { display: flex; gap: 8px; align-items: center; }
   .share .link-row input { height: 32px; font-size: 13px; }
   .share .link-row button { height: 32px; }
@@ -200,7 +201,7 @@
       linkRow.append(link, copy);
       const files = el("div", "files");
       const missing = new Set(share.missing || []);
-      for (const file of share.files) {
+      for (const file of share.files || []) {
         const row = el("div");
         row.append(el("span", null, (names[file.folderId] ? names[file.folderId] + " / " : "") + file.path));
         if (missing.has(file.path)) row.append(el("span", "chip warn", t("file_missing")));
